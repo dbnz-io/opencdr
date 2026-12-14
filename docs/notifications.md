@@ -8,10 +8,10 @@ Six channels exist (`_VALID_CHANNELS` in `src/handlers/notifier.py`): `slack`, `
 
 ```bash
 # Interactive setup wizard
-python3 scripts/opencdr.py setup
+opencdr-deploy --deployment <name> manage setup
 
 # Or one channel at a time
-python3 scripts/opencdr.py settings set --slack-webhook https://hooks.slack.com/services/EXAMPLE/EXAMPLE/EXAMPLE
+opencdr-deploy --deployment <name> manage settings set --slack-webhook https://hooks.slack.com/services/EXAMPLE/EXAMPLE/EXAMPLE
 ```
 
 ### Slack and Discord
@@ -19,8 +19,8 @@ python3 scripts/opencdr.py settings set --slack-webhook https://hooks.slack.com/
 Generate an incoming webhook URL in the Slack app or Discord server settings; the webhook URL is the sole authentication mechanism for both, so treat it as a secret (it's stored accordingly — see below).
 
 ```bash
-python3 scripts/opencdr.py settings set --slack-webhook <url>
-python3 scripts/opencdr.py settings set --discord-webhook <url>
+opencdr-deploy --deployment <name> manage settings set --slack-webhook <url>
+opencdr-deploy --deployment <name> manage settings set --discord-webhook <url>
 ```
 
 ### Email (via SNS)
@@ -37,7 +37,7 @@ aws sns subscribe \
 AWS sends a confirmation email — the subscription isn't active until that link is clicked. Then enable the channel:
 
 ```bash
-python3 scripts/opencdr.py settings set \
+opencdr-deploy --deployment <name> manage settings set \
   --email-topic-arn arn:aws:sns:<region>:<account-id>:opencdr-<stage>-alerts
 ```
 
@@ -48,7 +48,7 @@ This is the same `AlertsSnsTopic` used for security detections specifically — 
 Pushes findings in [ASFF format](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-findings-format.html). Requires Security Hub to already be enabled in the account/region (`aws securityhub describe-hub` to check). No further configuration — `notifier` derives the product ARN from its own execution context at runtime.
 
 ```bash
-python3 scripts/opencdr.py settings set --enable-securityhub
+opencdr-deploy --deployment <name> manage settings set --enable-securityhub
 ```
 
 ### Jira
@@ -56,7 +56,7 @@ python3 scripts/opencdr.py settings set --enable-securityhub
 Creates issues via the [Jira REST API v3](https://developer.atlassian.com/cloud/jira/platform/rest/v3/), ADF-formatted, with severity mapped to Jira priority (`CRITICAL`→Highest, `HIGH`→High, `MEDIUM`→Medium, `LOW`→Low, `INFORMATIONAL`→Lowest) and an `opencdr` label.
 
 ```bash
-python3 scripts/opencdr.py settings set \
+opencdr-deploy --deployment <name> manage settings set \
   --jira-url https://yourco.atlassian.net \
   --jira-project SEC \
   --jira-email soc@yourco.com \
@@ -70,7 +70,7 @@ All four flags are required together. Generate the token at [id.atlassian.com/ma
 POSTs the raw OpenCDR alert JSON to one or more named HTTPS targets, each with its own optional headers — covers anything that accepts a generic webhook (PagerDuty, OpsGenie, Teams, a SIEM's HTTP ingest, ...) without a dedicated first-party integration. Each target is attempted independently: one target failing doesn't stop the others, and sent/failed counts reflect individual results.
 
 ```bash
-python3 scripts/opencdr.py settings set \
+opencdr-deploy --deployment <name> manage settings set \
   --webhook-url https://api.example.com/alerts \
   --webhook-name my-siem \
   --webhook-header "Authorization=Bearer <token>"
@@ -133,10 +133,10 @@ Lookup precedence, most specific wins: `by_severity_and_service["{SEVERITY}:{gd_
 Set it via the CLI rather than hand-editing JSON — each flag merges key-by-key into whatever `guardduty_notify` already has (setting one severity doesn't clobber others configured earlier):
 
 ```bash
-python3 scripts/opencdr.py settings set --guardduty-notify-default false
-python3 scripts/opencdr.py settings set --guardduty-notify-severity CRITICAL=true --guardduty-notify-severity HIGH=true
-python3 scripts/opencdr.py settings set --guardduty-notify-service IAMUser=true
-python3 scripts/opencdr.py settings set --guardduty-notify-severity-service HIGH:EC2=true
+opencdr-deploy --deployment <name> manage settings set --guardduty-notify-default false
+opencdr-deploy --deployment <name> manage settings set --guardduty-notify-severity CRITICAL=true --guardduty-notify-severity HIGH=true
+opencdr-deploy --deployment <name> manage settings set --guardduty-notify-service IAMUser=true
+opencdr-deploy --deployment <name> manage settings set --guardduty-notify-severity-service HIGH:EC2=true
 ```
 
 All four flags are repeatable and combine freely with the existing channel flags (`--slack-webhook`, etc.) in a single call.

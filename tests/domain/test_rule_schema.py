@@ -87,3 +87,101 @@ def test_accepts_each_rule_kind(rule):
 def test_rejects_invalid_complete_documents(rule, message):
     with pytest.raises(ValueError, match=message):
         validate_rule_document(rule)
+
+
+def test_bounded_any_of_operator_accepts_or_of_non_nested_and_groups():
+    rule = signal_rule(
+        conditions=[
+            {"field": "api.service", "op": "equals", "value": "cloudtrail.amazonaws.com"},
+            {
+                "op": "any_of",
+                "value": [
+                    [{"field": "activity_name", "op": "equals", "value": "StopLogging"}],
+                    [
+                        {"field": "activity_name", "op": "equals", "value": "UpdateTrail"},
+                        {
+                            "field": "raw_event.detail.requestParameters.enableLogFileValidation",
+                            "op": "boolean_equals",
+                            "value": False,
+                        },
+                    ],
+                ],
+            },
+        ]
+    )
+    validate_rule_document(rule)
+
+
+def test_any_of_rejects_empty_oversized_and_nested_groups():
+    base = [{"field": "activity_name", "op": "equals", "value": "x"}]
+    for groups, message in [
+        ([], "non-empty list"),
+        (
+            [
+                [
+                    {
+                        "op": "any_of",
+                        "value": [[{"field": "activity_name", "op": "equals", "value": "x"}]],
+                    }
+                ]
+            ],
+            "cannot be nested",
+        ),
+        (
+            [[{"field": "activity_name", "op": "equals", "value": "x"}] for _ in range(9)],
+            "at most 8 groups",
+        ),
+        (
+            [[{"field": "activity_name", "op": "equals", "value": "x"}] * 17],
+            "at most 16 conditions",
+        ),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            validate_rule_document(
+                signal_rule(conditions=base + [{"op": "any_of", "value": groups}])
+            )
+
+
+def test_typed_condition_values_are_validated_strictly():
+    with pytest.raises(ValueError, match="boolean"):
+        validate_rule_document(
+            signal_rule(
+                conditions=[{"field": "raw_event.flag", "op": "boolean_equals", "value": "false"}]
+            )
+        )
+    with pytest.raises(ValueError, match="finite scalar"):
+        validate_rule_document(
+            signal_rule(
+                conditions=[{"field": "raw_event.values", "op": "array_contains", "value": ["all"]}]
+            )
+        )
+
+
+def test_any_of_operator_is_supported_for_correlation_signal_conditions():
+    validate_rule_document(
+        correlation_rule(
+            signal_conditions=[
+                {"op": "any_of", "value": [[{"field": "rule_id", "op": "equals", "value": "x"}]]}
+            ]
+        )
+    )
+
+
+def test_correlation_group_cannot_bypass_custom_response_restriction():
+    with pytest.raises(ValueError, match="Falco/custom"):
+        validate_rule_document(
+            correlation_rule(
+                response_module="enable_cloudtrail_logging",
+                signal_conditions=[
+                    {
+                        "op": "any_of",
+                        "value": [[{"field": "source", "op": "equals", "value": "custom"}]],
+                    }
+                ],
+            )
+        )
+
+
+def test_root_any_of_is_rejected_as_unsupported_syntax():
+    with pytest.raises(ValueError, match="root field"):
+        validate_rule_document(signal_rule(any_of=[]))

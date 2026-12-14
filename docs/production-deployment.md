@@ -1,5 +1,7 @@
 # Customer production deployment decisions
 
+> **Public CI** runs validation only. Deployment, AWS verification and scheduled monitoring described below require your own deployment pipeline.
+
 OpenCDR Core is production-ready within its documented product boundary. It
 supplies deployable infrastructure and secure defaults wherever those controls can
 be selected without knowing the customer's operating model. See the [security
@@ -22,9 +24,9 @@ described below.
 
 | Area | Supplied by this repository | Customer risk decision or optional additional control |
 |---|---|---|
-| Management API | Route-scoped API keys, usage-plan throttling, and keys stored in SSM SecureString by CI | Decide whether the supplied bearer-key boundary matches the exposure model or whether IAM/SigV4, OIDC/JWT, a resource policy, WAF, or private networking is warranted |
+| Management API | Route-scoped API keys, usage-plan throttling, and operator-managed key storage | Decide whether the supplied bearer-key boundary matches the exposure model or whether IAM/SigV4, OIDC/JWT, a resource policy, WAF, or private networking is warranted |
 | Deployment identity | GitHub OIDC bootstrap role; no long-lived AWS keys are required by CI | Separate production account/role, protected environment approval, least-privilege trust conditions, and an immutable-artifact promotion pipeline |
-| Stack safety | CI enables termination protection for the development stack; development drift monitoring is included | Production termination protection, pre-deploy and scheduled drift checks, change-set review, and an intentional teardown procedure |
+| Stack safety | Manual [termination protection and drift checks](stack-protection.md) | Production termination protection, pre-deploy and scheduled drift checks, change-set review, and an intentional teardown procedure |
 | Ingestion state | The ingestion DynamoDB table has PITR and retain policies; the ingestion S3 bucket has retain policies, versioning, encryption, public-access blocking, and a 90-day lifecycle | Confirm that 90 days meets the customer's retry/evidence requirements and select KMS/Object Lock controls if required |
 | Core state | Encryption and application TTL/archive behavior; optional hardened deletion protection and CloudFormation retain policies | Classifying recoverable records, backups/PITR, RPO/RTO, and restoration testing |
 | Investigation archive | Optional data flow (`archiveEnabled`, default `false`) into an encrypted, private, TLS-only S3 bucket; hardened mode adds CloudFormation retain policies | Decide whether archival is required before relying on TTL; define backup, versioning, lifecycle/retention, and restore/query policy outside the profile |
@@ -49,7 +51,7 @@ Inventory every management caller before changing authorization:
 | Caller | Preferred production identity |
 |---|---|
 | AWS-hosted control plane or automation | A dedicated IAM role using short-lived credentials and SigV4 |
-| Operator using `scripts/opencdr.py` | AWS IAM Identity Center/SSO credentials and SigV4, or the organization's OIDC login flow |
+| Operator using `opencdr-deploy` | AWS IAM Identity Center/SSO credentials and SigV4, or the organization's OIDC login flow |
 | MCP server | A dedicated workload/operator role with short-lived credentials; never a shared long-lived access key |
 | External non-AWS service | OIDC/JWT authorizer, or a controlled AWS-hosted broker that signs requests |
 | Emergency access | A monitored, time-bound break-glass role with an approval and audit trail |

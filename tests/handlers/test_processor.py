@@ -83,7 +83,7 @@ def patched_aws_handler(*, put_alert=True):
     """Patch AwsHandler so lambda_handler gets a controllable instance."""
     instance = MagicMock()
     instance.sqs_send.return_value = "msg-id-1"
-    instance.put_alert_if_not_exists.return_value = put_alert
+    instance.put_alert_with_outbox.return_value = put_alert
     instance.put_outbox_record.return_value = "outbox-id-1"
     return patch("src.handlers.processor.AwsHandler", return_value=instance), instance
 
@@ -168,16 +168,16 @@ class TestDetectionMatch:
         assert signal_kwargs["queue_url"] == processor.SIGNALS_WRITE_QUEUE_URL
         assert signal_kwargs["body"]["rule_id"] == "rule-001"
 
-        instance.put_alert_if_not_exists.assert_called_once()
-        alert_kwargs = instance.put_alert_if_not_exists.call_args.kwargs
-        assert alert_kwargs["table_name"] == "test-alerts-table"
+        instance.put_alert_with_outbox.assert_called_once()
+        alert_kwargs = instance.put_alert_with_outbox.call_args.kwargs
+        assert alert_kwargs["alerts_table"] == "test-alerts-table"
         assert alert_kwargs["alert_item"]["rule_id"] == "rule-001"
         assert alert_kwargs["alert_item"]["type"] == "signal"
 
-        instance.put_outbox_record.assert_called_once()
-        outbox_kwargs = instance.put_outbox_record.call_args.kwargs
-        assert outbox_kwargs["table_name"] == "test-outbox-table"
-        assert outbox_kwargs["destinations"] == ["notifications", "responses"]
+        instance.put_outbox_record.assert_not_called()
+        assert alert_kwargs["outbox_table"] == "test-outbox-table"
+        assert alert_kwargs["destinations"] == ["notifications", "responses"]
+        assert alert_kwargs["payload"] == alert_kwargs["alert_item"]
 
     def test_notify_false_skips_alert_and_outbox(self):
         rules = [make_signal_rule(notify=False)]
@@ -188,6 +188,7 @@ class TestDetectionMatch:
         assert result["stored"] == 1
         instance.sqs_send.assert_called_once()
         instance.put_alert_if_not_exists.assert_not_called()
+        instance.put_alert_with_outbox.assert_not_called()
         instance.put_outbox_record.assert_not_called()
 
     def test_multiple_matching_rules_all_processed(self):
@@ -202,7 +203,7 @@ class TestDetectionMatch:
         assert result["detections"] == 2
         assert result["stored"] == 2
         assert instance.sqs_send.call_count == 2
-        assert instance.put_alert_if_not_exists.call_count == 2
+        assert instance.put_alert_with_outbox.call_count == 2
 
 
 # ---------------------------------------------------------------------------
@@ -224,8 +225,8 @@ class TestOptimisticProceed:
         assert result["status"] == "processed"
         assert result["stored"] == 1
         instance.sqs_send.assert_called_once()
-        instance.put_alert_if_not_exists.assert_called_once()
-        instance.put_outbox_record.assert_called_once()
+        instance.put_alert_with_outbox.assert_called_once()
+        instance.put_outbox_record.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -246,6 +247,7 @@ class TestSignalEnqueueError:
                 lambda_handler(make_cloudtrail_event(), make_context())
 
         instance.put_alert_if_not_exists.assert_not_called()
+        instance.put_alert_with_outbox.assert_not_called()
 
 
 class TestAlertsTableUnset:
@@ -262,42 +264,28 @@ class TestAlertsTableUnset:
 
         assert result["status"] == "processed"
         instance.put_alert_if_not_exists.assert_not_called()
+        instance.put_alert_with_outbox.assert_not_called()
         instance.put_outbox_record.assert_called_once()
 
 
-class TestOutboxWriteError:
-    def test_outbox_write_exception_is_caught_and_does_not_propagate(self):
+class TestAtomicAlertOutbox:
+    def test_storage_failure_propagates_for_source_retry(self):
         rules = [make_signal_rule(notify=True)]
-        instance = MagicMock()
-        instance.put_signal_if_not_exists.return_value = True
-        instance.put_alert_if_not_exists.return_value = True
-        instance.put_outbox_record.side_effect = RuntimeError("sqs unavailable")
-        with (
-            patch("src.handlers.processor.AwsHandler", return_value=instance),
-            patch("src.handlers.processor.load_detection_rules", return_value=rules),
-        ):
-            result = lambda_handler(make_cloudtrail_event(), make_context())
+        patcher, instance = patched_aws_handler()
+        instance.put_alert_with_outbox.side_effect = RuntimeError("storage throttled")
+        with patcher, patch("src.handlers.processor.load_detection_rules", return_value=rules):
+            with pytest.raises(RuntimeError, match="storage throttled"):
+                lambda_handler(make_cloudtrail_event(), make_context())
+        instance.sqs_send.assert_called_once()
+        instance.put_outbox_record.assert_not_called()
 
-        assert result["status"] == "processed"
-
-
-class TestAlertStoreError:
-    def test_alert_store_exception_is_caught_and_outbox_still_attempted(self):
+    def test_duplicate_commit_does_not_enqueue_another_outbox(self):
         rules = [make_signal_rule(notify=True)]
-        instance = MagicMock()
-        instance.put_signal_if_not_exists.return_value = True
-        instance.put_alert_if_not_exists.side_effect = RuntimeError("alerts table throttled")
-        instance.put_outbox_record.return_value = "outbox-id-1"
-        with (
-            patch("src.handlers.processor.AwsHandler", return_value=instance),
-            patch("src.handlers.processor.load_detection_rules", return_value=rules),
-        ):
-            result = lambda_handler(make_cloudtrail_event(), make_context())
-
-        # Current behavior: alert_inserted is set to False on exception, so the
-        # subsequent `if alert_inserted and OUTBOX_TABLE_NAME` guard skips the
-        # outbox write too -- documenting this on purpose (safety net, not a fix).
-        assert result["status"] == "processed"
+        patcher, instance = patched_aws_handler(put_alert=False)
+        with patcher, patch("src.handlers.processor.load_detection_rules", return_value=rules):
+            assert lambda_handler(make_cloudtrail_event(), make_context())["status"] == "processed"
+        instance.put_alert_with_outbox.assert_called_once()
+        instance.put_alert_if_not_exists.assert_not_called()
         instance.put_outbox_record.assert_not_called()
 
 

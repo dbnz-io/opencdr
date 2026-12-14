@@ -42,6 +42,10 @@
 set -uo pipefail
 # Deliberately NOT `set -e` -- a failed account must not abort the loop.
 
+if [[ -z "${OPENCDR_DEPLOY_WRAPPED:-}" ]]; then
+  echo "DEPRECATED: use 'opencdr-deploy --deployment NAME coverage accounts ...'." >&2
+fi
+
 STAGE="dev"
 CENTRAL_PROFILE=""       # empty = default credentials/profile
 CENTRAL_REGION="us-east-1"

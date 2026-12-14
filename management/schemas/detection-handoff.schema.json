@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencdr.dev/schemas/detection-handoff/1.0.0",
+  "title": "Reviewed detection consumer ownership handoff",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "handoff_id",
+    "state",
+    "consumer_id",
+    "previous_owner",
+    "target_owner",
+    "checkpoint",
+    "reason",
+    "source_rev",
+    "source_epoch",
+    "requested_by",
+    "requested_at",
+    "history_complete",
+    "plan_digest"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "handoff_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "state": {
+      "enum": [
+        "planned",
+        "accepted"
+      ]
+    },
+    "consumer_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "previous_owner": {
+      "type": "string",
+      "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+    },
+    "target_owner": {
+      "type": "string",
+      "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+    },
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cursor",
+        "sequence",
+        "receipt_id"
+      ],
+      "properties": {
+        "cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "receipt_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{32}$"
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "source_rev": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source_epoch": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "requested_by": {
+      "type": "string"
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "history_complete": {
+      "const": false
+    },
+    "plan_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "accepted_by": {
+      "type": "string",
+      "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+    },
+    "accepted_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "deployment": {
+      "type": "object",
+      "required": [
+        "account_id",
+        "home_region",
+        "stage"
+      ],
+      "properties": {
+        "account_id": {
+          "type": "string",
+          "pattern": "^[0-9]{12}$"
+        },
+        "home_region": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "accepted"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "accepted_by",
+          "accepted_at"
+        ]
+      }
+    }
+  ]
+}

@@ -41,15 +41,16 @@ class TestConfigSet:
         saved = json.loads(config_file.read_text())
         assert saved == {"url": "https://api.example.com"}
 
-    def test_key_only_writes_key(self, config_file):
+    def test_key_only_is_not_persisted(self, config_file, capsys):
         opencdr.cmd_config_set(_make_set_args(key="secret-key-123"))
         saved = json.loads(config_file.read_text())
-        assert saved == {"key": "secret-key-123"}
+        assert saved == {}
+        assert "not persisted" in capsys.readouterr().out
 
-    def test_both_writes_both(self, config_file):
+    def test_both_writes_only_url(self, config_file):
         opencdr.cmd_config_set(_make_set_args(url="https://api.example.com", key="secret-key-123"))
         saved = json.loads(config_file.read_text())
-        assert saved == {"url": "https://api.example.com", "key": "secret-key-123"}
+        assert saved == {"url": "https://api.example.com"}
 
     def test_neither_exits_1(self, config_file, capsys):
         with pytest.raises(SystemExit) as exc_info:
@@ -58,17 +59,29 @@ class TestConfigSet:
         assert "url" in capsys.readouterr().out.lower()
         assert not config_file.exists()
 
-    def test_partial_update_preserves_existing_field(self, config_file):
+    def test_config_write_removes_legacy_key(self, config_file):
         config_file.write_text(json.dumps({"url": "https://old.example.com", "key": "old-key"}))
         opencdr.cmd_config_set(_make_set_args(key="new-key"))
         saved = json.loads(config_file.read_text())
-        assert saved == {"url": "https://old.example.com", "key": "new-key"}
+        assert saved == {"url": "https://old.example.com"}
 
-    def test_success_message_shows_key_preview_not_full_key(self, config_file, capsys):
+    def test_success_message_never_shows_key(self, config_file, capsys):
         opencdr.cmd_config_set(_make_set_args(key="abcdefghijklmnop"))
         out = capsys.readouterr().out
-        assert "abcdefgh" in out
         assert "abcdefghijklmnop" not in out
+        assert "not persisted" in out
+
+    def test_rejects_api_url_with_embedded_credentials(self, config_file, capsys):
+        with pytest.raises(SystemExit) as exc_info:
+            opencdr.cmd_config_set(_make_set_args(url="https://user:password@api.example.com"))
+        assert exc_info.value.code == 1
+        assert "embedded credentials" in capsys.readouterr().out
+
+    def test_rejects_non_local_http_url(self, config_file, capsys):
+        with pytest.raises(SystemExit) as exc_info:
+            opencdr.cmd_config_set(_make_set_args(url="http://api.example.com"))
+        assert exc_info.value.code == 1
+        assert "must use https" in capsys.readouterr().out.lower()
 
     def test_success_prints_saved_confirmation(self, config_file, capsys):
         opencdr.cmd_config_set(_make_set_args(url="https://api.example.com"))
@@ -86,25 +99,23 @@ class TestConfigShow:
         out = capsys.readouterr().out
         assert "no config found" in out.lower()
 
-    def test_shows_url_and_key_preview(self, config_file, capsys):
+    def test_shows_configuration_state_without_values(self, config_file, capsys):
         config_file.write_text(
             json.dumps({"url": "https://api.example.com", "key": "abcdefghijklmnop"})
         )
         opencdr.cmd_config_show(SimpleNamespace())
         out = capsys.readouterr().out
-        # CodeQL flags this as incomplete URL substring sanitization -- that
-        # query targets `if "trusted-domain" in url` used for access control,
-        # where substring containment is exploitable. This is a test
-        # assertion on printed CLI output, not a security boundary.
-        assert "https://api.example.com" in out  # lgtm[py/incomplete-url-substring-sanitization]
-        assert "abcdefgh" in out
+        assert out.splitlines() == [
+            "  URL : configured",
+            "  Key : legacy local key present",
+        ]
         assert "abcdefghijklmnop" not in out
 
-    def test_missing_key_shows_not_set(self, config_file, capsys):
+    def test_missing_key_shows_not_stored(self, config_file, capsys):
         config_file.write_text(json.dumps({"url": "https://api.example.com"}))
         opencdr.cmd_config_show(SimpleNamespace())
         out = capsys.readouterr().out
-        assert "not set" in out.lower()
+        assert "not stored" in out.lower()
 
     def test_missing_url_shows_not_set(self, config_file, capsys):
         config_file.write_text(json.dumps({"key": "abcdefghijklmnop"}))
@@ -123,11 +134,11 @@ class TestLoadSaveConfigRoundTrip:
         assert opencdr._load_config() == {}
 
     def test_save_then_load_round_trips(self, config_file):
-        opencdr._save_config({"url": "https://api.example.com", "key": "k"})
-        assert opencdr._load_config() == {"url": "https://api.example.com", "key": "k"}
+        opencdr._save_config("https://api.example.com")
+        assert opencdr._load_config() == {"url": "https://api.example.com"}
 
     def test_save_restricts_file_to_owner_only(self, config_file):
-        opencdr._save_config({"url": "https://api.example.com", "key": "k"})
+        opencdr._save_config("https://api.example.com")
         assert (config_file.stat().st_mode & 0o777) == 0o600
 
 

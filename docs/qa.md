@@ -67,7 +67,7 @@ API Gateway itself is not exercised over HTTP.
 
 Existing post-deploy CI checks cover portions of that live infrastructure. Do not
 interpret the local QA report as a live deployment health check. The older
-`scripts/test_deployed.sh` replays shipped events into the configured deployment;
+`opencdr-deploy test deployed` replays shipped events into the configured deployment;
 it can trigger the deployment's enabled notification/response rules.
 
 ## Extending coverage

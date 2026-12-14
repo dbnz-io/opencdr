@@ -1,0 +1,65 @@
+{
+  "schema": "opencdr.acceptance-budgets/1",
+  "defined_at": "2026-11-10",
+  "scope": "P0/P1 AWS acceptance; defined before the AWS benchmark. Prior Moto timings are not AWS evidence.",
+  "workload": {
+    "logical_accounts": 100,
+    "days": 90,
+    "detections": 18000,
+    "page_size": 50,
+    "kinds": [
+      "signal",
+      "correlation"
+    ]
+  },
+  "query": {
+    "list_p95_seconds": 2,
+    "list_p99_seconds": 8,
+    "summary_page_p95_seconds": 12,
+    "full_summary_seconds": 120,
+    "member_requests": 0,
+    "list_s3_gets": 0,
+    "summary_s3_gets": 0,
+    "dynamodb_scans": 0,
+    "list_index_queries_max": 16,
+    "list_examined_max": 1000,
+    "summary_index_queries_max": 32,
+    "summary_examined_max": 5000,
+    "registry_queries_max": 20,
+    "batch_get_keys_max": 100,
+    "list_consumed_read_units_max": 2000,
+    "summary_page_consumed_read_units_max": 10000,
+    "list_p95_basis": "Original roadmap warm list target retained; report cold starts separately."
+  },
+  "delivery": {
+    "steady_state_lag_p95_seconds": 180,
+    "burst_records": 2000,
+    "burst_catchup_seconds": 900,
+    "duplicates": 0,
+    "silent_losses": 0,
+    "unexpected_responses_notifications_paid_actions": 0
+  },
+  "recovery": {
+    "retained_source_scan_rto_seconds": 1800,
+    "acknowledged_receipt_rpo_records": 0,
+    "physical_restore_rpo": "Report source-specific restore timestamps and unprovable gaps; no blanket zero-RPO claim."
+  },
+  "cost": {
+    "measurement_max_usd": 5,
+    "request_cost_per_1000_list_pages_max_usd": 2,
+    "request_cost_per_full_summary_max_usd": 0.1,
+    "basis": "Measured AWS consumed capacity, Lambda duration/memory and API/S3/SQS request counts using dated regional prices; no free-tier assumption."
+  },
+  "acceptance": "Every metric must be measured or explicitly failed/not_run. Synthetic AWS logical-account tests must not be represented as 100 independent live AWS accounts. Record cold starts separately. Changing a failed budget requires a reason and a new benchmark, not silent threshold editing.",
+  "handoff_exceptions": [
+    {
+      "at": "2026-11-12T00:00:45.090477+00:00",
+      "scenario": "PERF-04",
+      "disposition": "deferred_by_user_for_current_handoff",
+      "instruction": "forget about that stress test for now",
+      "unchanged": "All numeric thresholds, original workload definitions, prior failed evidence and non-stress gates remain unchanged.",
+      "handoff_workload": "One foreground request at a time; record actual throttles/failures, no capacity claim.",
+      "quota_increase_required": false
+    }
+  ]
+}

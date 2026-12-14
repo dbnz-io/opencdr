@@ -3,17 +3,19 @@ from __future__ import annotations
 
 import os
 import time
+from typing import Any
 
 from ..domain.detection_engine import run_detection
 from ..domain.ocsf_min_parser import build_default_router
 from ..infra.aws_handler import AwsHandler
-from ..infra.detection_lists_repository import load_detection_lists
+from ..infra.detection_lists_repository import load_detection_lists, refresh_context_lists
 from ..infra.detection_rules_repository import (
     get_rule_catalog_metadata,
     load_detection_rules,
     mark_rule_catalog_observed,
 )
 from ..infra.logger import Logger
+from ..infra.source_observations import record as record_source_observation
 from ..infra.xray_setup import patch_boto3
 
 patch_boto3()
@@ -39,6 +41,7 @@ LISTS_CACHE = None
 LISTS_CACHE_LOADED_AT = 0.0
 RULES_GENERATION = ""
 LISTS_GENERATION = ""
+CONTEXT_LISTS_CACHE: dict[str, dict[str, Any]] = {}
 router = build_default_router()
 
 
@@ -63,7 +66,18 @@ def get_rules(aws: AwsHandler, ocdr_logger: Logger):
         RULES_CACHE = load_detection_rules(aws, ocdr_logger, rule_kind="signal")
         RULES_CACHE_LOADED_AT = now
         RULES_GENERATION = generation
-        mark_rule_catalog_observed(aws, evaluator="signal", generation=generation)
+        try:
+            mark_rule_catalog_observed(
+                aws, evaluator="signal", generation=generation, rules=RULES_CACHE
+            )
+        except Exception:
+            # Evidence failure must not interrupt evaluation. Missing/stale proof
+            # remains visible and cannot be upgraded by a successful status read.
+            ocdr_logger.warning(
+                event_name="RUNTIME_EVIDENCE_UNAVAILABLE",
+                event_type="SYSTEM",
+                message="Evaluator cache evidence could not be recorded",
+            )
 
     return RULES_CACHE
 
@@ -111,6 +125,7 @@ def get_lists(aws: AwsHandler, ocdr_logger: Logger) -> dict[str, dict]:
 
 
 def lambda_handler(event, context):
+    global CONTEXT_LISTS_CACHE
     request_id = context.aws_request_id if context else None
 
     # Start logger without event_id first (because parse can fail)
@@ -123,6 +138,12 @@ def lambda_handler(event, context):
     try:
         normalized = router.parse(event)
     except Exception as e:
+        try:
+            record_source_observation(
+                AwsHandler(logger=base_logger), event, outcome="failed", logger=base_logger
+            )
+        except Exception:
+            pass  # Preserve the original parse error even if evidence setup fails.
         base_logger.exception(
             event_name="PARSE_FAIL",
             error=e,
@@ -144,6 +165,9 @@ def lambda_handler(event, context):
     )
 
     aws = AwsHandler(logger=ocdr_logger)
+    record_source_observation(
+        aws, event, outcome="parsed" if normalized else "unsupported", logger=ocdr_logger
+    )
 
     # ----------------------------
     # 1. Parse → NormalizedEvent
@@ -176,9 +200,33 @@ def lambda_handler(event, context):
     # ----------------------------
 
     lists = get_lists(aws, ocdr_logger)
-    detections = run_detection(normalized, rules, lists=lists)
+    CONTEXT_LISTS_CACHE = refresh_context_lists(aws, ocdr_logger, rules, CONTEXT_LISTS_CACHE)
+    condition_evidence: list[dict] = []
+    detections = run_detection(
+        normalized,
+        rules,
+        lists=lists,
+        context_lists=CONTEXT_LISTS_CACHE,
+        condition_evidence=condition_evidence,
+    )
+    incomplete = [item for item in condition_evidence if item.get("rule_outcome") == "unknown"]
+    if incomplete:
+        ocdr_logger.warning(
+            event_name="CONTEXT_EVALUATION_INCOMPLETE",
+            event_type="PROCESSING",
+            message="One or more context rules could not be evaluated",
+            details={
+                "condition_count": len(incomplete),
+                "conditions": [
+                    {"rule_id": item["rule_id"], "reason": item.get("reason")}
+                    for item in incomplete[:20]
+                ],
+            },
+        )
 
     if not detections:
+        if incomplete:
+            return {"status": "context_evaluation_incomplete"}
         ocdr_logger.info(
             event_name="NO_DETECTION",
             event_type="PROCESSING",
@@ -204,11 +252,10 @@ def lambda_handler(event, context):
             # (and the accurate SignalsCreated metric, since only it
             # knows the true insert-vs-duplicate outcome) now happens in
             # signal_writer.py. Proceeding straight to alert/outbox on a
-            # successful enqueue is safe here specifically because
-            # detection_id is a fresh uuid4() per call
-            # (src/domain/detection_engine.py's build_detection_event),
-            # so the duplicate-skip case this used to gate on is not
-            # realistically reachable at this call site.
+            # successful enqueue must also happen on retries: the first
+            # invocation may have stopped before writing the alert/outbox.
+            # Stable match IDs and conditional alert/outbox commits suppress
+            # duplicate notification/response effects independently of SQS.
             stored += 1
 
         except Exception as e:
@@ -231,8 +278,15 @@ def lambda_handler(event, context):
             "alert_key": detection["detection_id"],
             "alert_id": detection["detection_id"],
             "detection_id": detection["detection_id"],
+            "identity_version": detection.get("identity_version"),
+            "event_time": detection.get("event_time"),
             "timestamp": detection["timestamp"],
             "rule_id": detection.get("rule_id", ""),
+            "rule_revision": detection.get("rule_revision"),
+            "rule_version": detection.get("rule_version"),
+            "content_fingerprint": detection.get("content_fingerprint"),
+            "release_id": detection.get("release_id"),
+            "release_version": detection.get("release_version"),
             "severity": detection.get("severity", "UNKNOWN"),
             "notify": True,
             "response_module": detection.get("response_module", "") or "",
@@ -255,7 +309,25 @@ def lambda_handler(event, context):
         }
         if detection.get("list_versions"):
             alert_item["list_versions"] = detection["list_versions"]
+        if detection.get("context_list_versions"):
+            alert_item["context_list_versions"] = detection["context_list_versions"]
+        if detection.get("condition_evidence"):
+            alert_item["condition_evidence"] = detection["condition_evidence"]
 
+        if ALERTS_TABLE_NAME and OUTBOX_TABLE_NAME:
+            # The stable outbox ID prevents another alert row with a later
+            # processing timestamp. Failures reach the source retry/DLQ path.
+            aws.put_alert_with_outbox(
+                alerts_table=ALERTS_TABLE_NAME,
+                outbox_table=OUTBOX_TABLE_NAME,
+                alert_item=alert_item,
+                payload=alert_item,
+                destinations=["notifications", "responses"],
+            )
+            continue
+
+        # Compatibility for partial local fixtures. Deployed stacks configure
+        # both tables and always use the atomic path above.
         if ALERTS_TABLE_NAME:
             try:
                 alert_inserted = aws.put_alert_if_not_exists(

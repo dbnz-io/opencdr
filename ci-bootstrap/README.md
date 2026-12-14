@@ -41,8 +41,8 @@ No dependency on the Serverless Framework, its plugins, or the Python app
      --capabilities CAPABILITY_NAMED_IAM \
      --profile opencdr-dev \
      --parameter-overrides \
-       GitHubOrg=dbnz-io \
-       GitHubRepo=opencdr-internal \
+       GitHubOrg="${GITHUB_OWNER:?Set your repository owner}" \
+       GitHubRepo="${GITHUB_REPO:?Set your repository name}" \
        GitHubBranch=main \
        CreateOidcProvider=true
    ```
@@ -65,9 +65,7 @@ No dependency on the Serverless Framework, its plugins, or the Python app
    - Name: `OPENCDR_CI_DEPLOY_ROLE_ARN`
    - Value: the ARN from step 3
 
-Once that variable is set, the `deploy` job in
-`.github/workflows/ci.yml` starts working on the next push to `main` —
-nothing else to wire up.
+Public CI validates changes without deploying to AWS. To deploy from your own workflow, configure it to assume the role for your repository and branch.
 
 ## Reusing this for a client's own account
 

@@ -1,0 +1,603 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencdr.dev/schemas/content-library/1.0.0",
+  "title": "OpenCDR owner-local content library and frozen draft snapshots",
+  "description": "Public library records or verified artifacts, without the deployment response envelope. Caller-declared provenance is not source verification. Saved versions and snapshots have no validation, approval or activation evidence. Additional semantic identity, size, URL and dependency constraints are enforced by the shared library contract.",
+  "type": "object",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/item"
+    },
+    {
+      "$ref": "#/$defs/version"
+    },
+    {
+      "$ref": "#/$defs/artifact"
+    },
+    {
+      "$ref": "#/$defs/release"
+    },
+    {
+      "$ref": "#/$defs/manifest"
+    }
+  ],
+  "$defs": {
+    "ruleTags": {
+      "type": "object",
+      "properties": {
+        "cloud": {"$ref": "#/$defs/slugTags"},
+        "service": {"$ref": "#/$defs/slugTags"},
+        "tactic": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {"type": "string", "pattern": "^TA[0-9]{4}$"}
+        },
+        "other": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {"type": "string", "minLength": 1, "maxLength": 64}
+        }
+      },
+      "additionalProperties": false
+    },
+    "slugTags": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$", "maxLength": 64}
+    },
+    "reference": {
+      "type": "object",
+      "properties": {
+        "content_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "content_id",
+        "version",
+        "artifact_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "provenance": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "authored"
+            },
+            "verification": {
+              "const": "caller_declared"
+            }
+          },
+          "required": [
+            "kind",
+            "verification"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "git-import"
+            },
+            "repository": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 1024
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "upstream_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "verification": {
+              "const": "caller_declared"
+            }
+          },
+          "required": [
+            "kind",
+            "repository",
+            "commit",
+            "path",
+            "upstream_sha256",
+            "verification"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "runtime-import"
+            },
+            "source_deployment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "observed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "verification": {
+              "const": "caller_declared"
+            }
+          },
+          "required": [
+            "kind",
+            "source_deployment",
+            "observed_at",
+            "verification"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "git-import"
+            },
+            "repository": {
+              "type": "string",
+              "format": "uri",
+              "maxLength": 1024
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+            },
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "upstream_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "verification": {
+              "const": "verified_git"
+            },
+            "verified_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "kind",
+            "repository",
+            "commit",
+            "path",
+            "upstream_sha256",
+            "verification",
+            "verified_at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "runtime-import"
+            },
+            "source_deployment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "observed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "verification": {
+              "const": "verified_snapshot"
+            },
+            "verified_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "source_revision": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "source_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "kind",
+            "source_deployment",
+            "observed_at",
+            "verification",
+            "verified_at",
+            "source_revision",
+            "source_sha256"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "item": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "content_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "kind": {
+          "enum": [
+            "signal",
+            "correlation",
+            "list"
+          ]
+        },
+        "runtime_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "rev": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "latest_version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tags": {
+          "$ref": "#/$defs/ruleTags"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "updated_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "content_id",
+        "kind",
+        "runtime_id",
+        "created_at",
+        "created_by",
+        "title",
+        "description",
+        "rev",
+        "latest_version",
+        "archived",
+        "updated_at",
+        "updated_by"
+      ],
+      "additionalProperties": false
+    },
+    "version": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "content_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "kind": {
+          "enum": [
+            "signal",
+            "correlation",
+            "list"
+          ]
+        },
+        "runtime_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "tags": {
+          "$ref": "#/$defs/ruleTags"
+        },
+        "dependencies": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "document_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "validation_state": {
+          "const": "not_run"
+        }
+      },
+      "required": [
+        "schema_version",
+        "content_id",
+        "kind",
+        "runtime_id",
+        "version",
+        "dependencies",
+        "provenance",
+        "created_at",
+        "created_by",
+        "artifact_sha256",
+        "document_sha256",
+        "validation_state"
+      ],
+      "additionalProperties": false
+    },
+    "artifact": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "content_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "kind": {
+          "enum": [
+            "signal",
+            "correlation",
+            "list"
+          ]
+        },
+        "runtime_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "dependencies": {
+          "type": "array",
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reference"
+          }
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        },
+        "document": {
+          "type": "object",
+          "minProperties": 1
+        },
+        "source_document": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "content_id",
+        "kind",
+        "runtime_id",
+        "version",
+        "dependencies",
+        "provenance",
+        "document"
+      ],
+      "additionalProperties": false
+    },
+    "release": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "release_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "state": {
+          "const": "frozen"
+        },
+        "validation_state": {
+          "const": "not_run"
+        },
+        "deployment_state": {
+          "const": "not_requested"
+        },
+        "artifact_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "item_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "schema_version",
+        "created_at",
+        "created_by",
+        "title",
+        "description",
+        "release_id",
+        "state",
+        "validation_state",
+        "deployment_state",
+        "artifact_sha256",
+        "item_count",
+        "request_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "release_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "roots": {
+          "type": "array",
+          "maxItems": 25,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/reference"
+          },
+          "minItems": 1
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 25,
+          "items": {
+            "type": "object",
+            "properties": {
+              "content_id": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{32}$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "artifact_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "kind": {
+                "enum": [
+                  "signal",
+                  "correlation",
+                  "list"
+                ]
+              },
+              "runtime_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"
+              },
+              "document_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "content_id",
+              "version",
+              "artifact_sha256",
+              "kind",
+              "runtime_id",
+              "document_sha256"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "validation_state": {
+          "const": "not_run"
+        },
+        "deployment_state": {
+          "const": "not_requested"
+        }
+      },
+      "required": [
+        "schema_version",
+        "release_id",
+        "roots",
+        "items",
+        "validation_state",
+        "deployment_state"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

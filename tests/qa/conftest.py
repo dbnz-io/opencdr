@@ -22,6 +22,7 @@ TABLES = {
     "ir_actions": "ir-actions-table",
     "outbox": "outbox-table",
     "delivery_state": "delivery-state-table",
+    "detection_feed": "detection-feed",
 }
 
 

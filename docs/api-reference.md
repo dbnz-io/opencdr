@@ -6,7 +6,7 @@
 
 ## Authentication
 
-Every endpoint requires an `x-api-key` header. Keys are created automatically by API Gateway on deploy and available in the deploy output, or in SSM — along with the base URL itself, handy for pointing Postman, `curl`, `scripts/opencdr.py`, or the MCP server at a deployed stage directly (see [Deployment](deployment.md)).
+Every endpoint requires an `x-api-key` header. Keys are created automatically by API Gateway on deploy and available in the deploy output, or in SSM — along with the base URL itself, handy for pointing Postman, `curl`, `opencdr-deploy`, or the MCP server at a deployed stage directly (see [Deployment](deployment.md)).
 
 The named deployment manager can call every route using the correct deployment's
 SSM URL and key without persisting another credential copy:
@@ -28,7 +28,7 @@ The Core checkout's own CLI exposes the same generic request shape when direct
 environment-based configuration is more appropriate:
 
 ```bash
-python3 scripts/opencdr.py request GET /help
+opencdr-deploy --deployment <name> manage request GET /help
 ```
 
 ### API key scopes
@@ -48,7 +48,7 @@ A key presenting a scope it doesn't have gets a `403` with `{"message": "API key
 
 ### MCP server (default management plane)
 
-`mcp_server/server.py` exposes the full platform surface as MCP tools — rules (detection + correlation), lists, signals/logs (read), settings, and IR-role assignments — for driving OpenCDR from an MCP-aware client instead of `scripts/opencdr.py`:
+The independently released [`opencdr-mcp`](https://github.com/dbnz-io/opencdr-mcp) package exposes the full platform surface as MCP tools — rules (detection + correlation), lists, signals/logs (read), settings, and IR-role assignments — for driving OpenCDR from an MCP-aware client instead of `opencdr-deploy manage`. It connects only through this documented API and does not require an OpenCDR Core checkout:
 
 | Group | Tools |
 |---|---|
@@ -60,14 +60,15 @@ A key presenting a scope it doesn't have gets a `403` with `{"message": "API key
 | IR roles | `opencdr_ir_roles_list/get/upsert/delete` |
 | IR actions | `opencdr_ir_actions_list/get/rollback` |
 
-`rules`/`ir_roles` upserts are single PUT operations (create-or-update, same as `scripts/opencdr.py rules load`'s approach) rather than separate create/update tools — simpler for a caller that doesn't need to distinguish "new" from "edit." Configure it with the **all-scopes MCP key** above, not the original bare key — same privilege level, but a separate, independently revocable key, so leaking one doesn't force rotating the other.
+`rules`/`ir_roles` upserts are single PUT operations (create-or-update, same as `opencdr-deploy manage rules load`'s approach) rather than separate create/update tools — simpler for a caller that doesn't need to distinguish "new" from "edit." Configure it with the **all-scopes MCP key** above, not the original bare key — same privilege level, but a separate, independently revocable key, so leaking one doesn't force rotating the other.
 
 ```bash
-pip install -r mcp_server/requirements.txt
+pip install opencdr-mcp
 claude mcp add opencdr \
   --env OPENCDR_API_URL=<from SSM /opencdr-<stage>/api-url> \
   --env OPENCDR_API_KEY=<from SSM /opencdr-<stage>/api-key-mcp> \
-  -- python /path/to/mcp_server/server.py
+  --env OPENCDR_MCP_PROFILE=observer \
+  -- opencdr-mcp
 ```
 
 ## Machine-readable contract
@@ -216,6 +217,14 @@ curl -X POST "$OPENCDR_API_URL/ir-roles" -H "x-api-key: $OPENCDR_API_KEY" \
 ```
 
 A write here directly controls which IAM role `responder` assumes in which AWS account — full detail, including the per-account `enabled` kill switch, is in [Incident Response](incident-response.md) and [`docs/ir-role.md`](ir-role.md).
+
+`PUT /ir-roles/{aws_account_id}` accepts optional `expected_rev` for optimistic
+concurrency. Use the `rev` returned by GET, or `0` for a legacy row without a
+revision. A guarded write increments `rev`; a mismatch returns HTTP 409. Existing
+clients omitting the guard retain unconditional updates. `/status` advertises
+`capabilities.ir_role_revision_guards=true` when this is supported. Fleet managers
+must check that capability before relying on guarded role updates. Concurrent
+unguarded writers cannot provide the same protection and should be migrated.
 
 ### IR actions
 

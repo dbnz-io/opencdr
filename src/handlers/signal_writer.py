@@ -52,7 +52,15 @@ def lambda_handler(event: dict, context) -> dict:
     aws = AwsHandler(logger=logger)
     batch_item_failures: list[dict] = []
 
-    for record in event.get("Records", []):
+    records = event.get("Records", [])
+    for index, record in enumerate(records):
+        remaining = getattr(context, "get_remaining_time_in_millis", lambda: None)()
+        if isinstance(remaining, (int, float)) and remaining < 5000:
+            # Return partial success before timeout redelivers successful writes.
+            batch_item_failures.extend(
+                {"itemIdentifier": pending["messageId"]} for pending in records[index:]
+            )
+            break
         message_id = record.get("messageId")
 
         try:
@@ -109,10 +117,19 @@ def lambda_handler(event: dict, context) -> dict:
                         "severity": str(signal_item.get("severity", "UNKNOWN")),
                     },
                 )
-        except Exception:
-            # put_signal_if_not_exists already logs internally
-            # (SIGNAL_INSERT_FAIL). Retryable -- let SQS redeliver
-            # rather than dropping it.
+        except Exception as error:
+            # Native feed failures do not traverse the legacy insert logger.
+            # Never log detection payloads or exception messages here.
+            response = getattr(error, "response", {})
+            logger.error(
+                event_name="SIGNAL_WRITE_RETRY",
+                message="Signal write failed; retained for queue retry",
+                details={
+                    "message_id": message_id,
+                    "error_type": type(error).__name__,
+                    "error_code": response.get("Error", {}).get("Code", ""),
+                },
+            )
             batch_item_failures.append({"itemIdentifier": message_id})
 
     return {"batchItemFailures": batch_item_failures}

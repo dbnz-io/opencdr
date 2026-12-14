@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencdr.dev/schemas/detection-query/1.0.0",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "deployment",
+    "coverage",
+    "items",
+    "has_more",
+    "next_token",
+    "as_of",
+    "consistency",
+    "time_basis"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1.0.0"
+      ]
+    },
+    "deployment": {
+      "type": "object"
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "mode",
+        "source",
+        "history_complete",
+        "stale"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "core",
+            "fleet"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "local_index",
+            "fleet_index"
+          ]
+        },
+        "history_complete": {
+          "type": "boolean"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "history_reason": {
+          "type": "string"
+        },
+        "ready_agents": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "selected_agents": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "agents": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object"
+          }
+        },
+        "coverage_truncated": {
+          "type": "boolean"
+        },
+        "missing_agent_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "account_id",
+          "region",
+          "stage",
+          "detection_id",
+          "kind",
+          "committed_at",
+          "revision",
+          "summary"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "account_id": {
+            "type": "string",
+            "pattern": "^[0-9]{12}$"
+          },
+          "region": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "detection_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "signal",
+              "correlation"
+            ]
+          },
+          "committed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "summary": {
+            "type": "object",
+            "description": "Bounded rule/provenance and actor metadata. No raw event or full evidence."
+          },
+          "handling": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "open",
+                  "acknowledged",
+                  "resolved",
+                  "dismissed"
+                ]
+              },
+              "disposition": {
+                "enum": [
+                  "untriaged",
+                  "true-positive",
+                  "benign-expected",
+                  "false-positive",
+                  "duplicate",
+                  "insufficient-context"
+                ]
+              },
+              "assigned_to": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "external_refs": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "integration_id": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    "incident_id": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    "url": {
+                      "type": "string",
+                      "maxLength": 1024,
+                      "pattern": "^https://"
+                    },
+                    "status": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "minLength": 1
+                    },
+                    "provenance": {
+                      "const": "manual"
+                    },
+                    "sync_state": {
+                      "const": "unverified"
+                    },
+                    "last_synced_at": {
+                      "type": "null"
+                    }
+                  },
+                  "required": [
+                    "integration_id",
+                    "incident_id",
+                    "url",
+                    "status",
+                    "provenance",
+                    "sync_state",
+                    "last_synced_at"
+                  ]
+                }
+              },
+              "schema_version": {
+                "const": "1.0.0"
+              },
+              "rev": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "updated_by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "status",
+              "disposition",
+              "assigned_to",
+              "note",
+              "external_refs",
+              "schema_version",
+              "rev",
+              "updated_at",
+              "updated_by"
+            ]
+          }
+        }
+      }
+    },
+    "has_more": {
+      "type": "boolean"
+    },
+    "next_token": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 4096
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "consistency": {
+      "type": "string",
+      "enum": [
+        "eventual"
+      ]
+    },
+    "time_basis": {
+      "type": "string",
+      "enum": [
+        "committed_at"
+      ]
+    },
+    "query": {
+      "type": "object"
+    },
+    "evaluated_records": {
+      "type": "integer"
+    },
+    "index_queries": {
+      "type": "integer"
+    }
+  }
+}

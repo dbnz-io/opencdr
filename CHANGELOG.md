@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- Stopped returning unexpected exception details from the management API,
+  removed response bodies and API-key names from operator CLI output, validated
+  API base URLs against embedded credentials and unsafe schemes, and stopped
+  persisting new API keys in the deprecated local Core CLI configuration.
+
 ### Changed
 - Removed the public OpenCDR release workflow's PyPI publication job and PyPI-only manual trigger; public releases now create only the version tag, GitHub Release, release notes, and SBOM because `dbnz-io/opencdr` has no PyPI project.
 - Defined OpenCDR Core as production-ready within an explicit security shared-responsibility model, separating built-in controls from customer-selected identity, network, recovery, retention, regional, and promotion policies and documenting their cost/operability tradeoffs.

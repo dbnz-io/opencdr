@@ -24,6 +24,19 @@ referenced list cannot be loaded (both `in_list` and `not_in_list` return false)
 `rule_kind=list` rows remain a read fallback only when the dedicated lists table has no metadata;
 their `/rules` write path is disabled, while reads and deletion remain available for migration.
 
+Rule contract `3.2.0` adds `array_any_in_list` for a collection of resource objects.
+Set `field` to the event's array path, `item_field` to one literal string-valued key in each
+object, and `list_id` to a versioned list with `matcher: exact` and `value_type: resource_id`.
+For an EC2 termination request the path is `raw_event.detail.requestParameters.instancesSet.items`
+and the item key is `instanceId`. The matching condition describes the resources in the request.
+The rule must establish a successful outcome separately if it claims one.
+
+Complete collections produce a match or no match. Missing or malformed input, unavailable
+list snapshots and evaluation bounds produce incomplete evidence. Runtime checks the active
+list pointer directly, reuses immutable indexed values for the same version and records matching
+IDs and the version used. A retry with the same event, rule and list versions keeps the same
+identity. A new list version can produce a distinct evaluation.
+
 ## Authoring, testing, and loading
 
 `support_files/detection_rules` is a git submodule pointing at
@@ -32,32 +45,31 @@ specific commit — not an ordinary tracked directory. A fresh clone of this rep
 step to actually populate it:
 
 ```bash
-git clone --recurse-submodules https://github.com/dbnz-io/opencdr-internal.git
+git clone --recurse-submodules https://github.com/dbnz-io/opencdr.git
 # or, if already cloned without that flag:
 git submodule update --init
 ```
 
 Rule content, schema, and the full catalog of what ships live in that repo's own README, not here.
-Every rule loader on this side (`scripts/load_rules.sh`, `scripts/test_rules_local.py`, `opencdr.py
-rules load`) scans `support_files/detection_rules/` recursively while excluding `lists/`; list
-examples are applied independently through `/lists`. Regardless of which commit is
-checked out, so authoring a new rule is entirely a change in the other repo — nothing here needs to
-change to pick it up once the submodule pin is bumped.
+The default catalog reads rule documents under `cloudtrail/`, `guardduty/`, and
+`correlation/`. Validation and local evaluation also include `lists/`. Keep opt-in packs,
+schemas, and fixtures outside those folders. Validate an opt-in pack by passing its own root to
+`scripts/validate_catalog.py`.
 
 ```bash
 # Test all rules against sample events, without touching AWS
-python3 scripts/test_rules_local.py
+"${DEPLOY[@]}" test local
 
 # Filter by event or by rule
-python3 scripts/test_rules_local.py --event 012
-python3 scripts/test_rules_local.py --rule cloudtrail
+"${DEPLOY[@]}" test local --event 012
+"${DEPLOY[@]}" test local --rule cloudtrail
 
-# Preview what load_rules.sh would write, without writing it
-./scripts/load_rules.sh --dry-run
+# Preview what catalog loading would write, without writing it
+"${DEPLOY[@]}" catalog load --dry-run
 
 # Load rules into a deployed stack -- response_module and response_actions stripped by default,
 # see the warning in docs/setup.md before passing --with-response-modules
-./scripts/load_rules.sh --stage dev
+"${DEPLOY[@]}" catalog load
 
 # Pull in whatever's newest on the rules repo's main, then pin this repo
 # to it -- the pin only moves when you commit the resulting change here.
@@ -68,7 +80,7 @@ git commit -m "chore: bump detection rules submodule"
 
 Sample events for 23 of the 24 signal rules live in `support_files/test_events/` — one JSON fixture per rule, in the exact normalized-event shape `processor` expects (`028_guardduty_catchall` has no dedicated fixture by design — its whole purpose is to catch findings the curated fixtures don't cover). These fixtures stay in *this* repo (they exercise this repo's parser, not the rules repo), so contributing a new rule that needs one is a two-repo change: the rule itself as a PR to opencdr-detection-rules, plus a companion PR here adding the fixture and bumping the submodule pin — see that repo's [Contributing](https://github.com/dbnz-io/opencdr-detection-rules#contributing) section for the exact flow.
 
-`./scripts/load_rules.sh` is a legacy seeding tool and is meant for initial bootstrap only. It stamps `source_type=catalog-seed` and refuses to overwrite a rule owned by Git, the control plane, or a customer fork. The break-glass `--force-managed-overwrite` flag makes an exceptional overwrite explicit. Managed environments should import a bundle conforming to `management/schemas/rule-bundle.schema.json` into the control plane and promote an immutable release manifest.
+`opencdr-deploy catalog load` is a seeding workflow meant for initial bootstrap only. It stamps `source_type=catalog-seed` and refuses to overwrite a rule owned by Git, the control plane, or a customer fork. The break-glass `--force-managed-overwrite` flag makes an exceptional overwrite explicit. Managed environments should import a bundle conforming to `management/schemas/rule-bundle.schema.json` into the control plane and promote an immutable release manifest.
 
 Before writing each item, the loader validates the complete source document against the shared
 OpenCDR rule contract. Invalid kinds, field roots, operators, regular expressions, response

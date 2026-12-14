@@ -62,7 +62,7 @@ def pinned(table, item):
         return table.get_item(Key={"pk": item["pk"], "sk": item["sk"]}, ConsistentRead=True)["Item"]
 
 
-def process_object(notification, context=None, replay_run=None):
+def process_object(notification, context=None, replay_run=None, *, review_snapshot=None):
     if notification.get("eventSource") != "aws:s3" or not notification.get(
         "eventName", ""
     ).startswith("ObjectCreated:"):
@@ -93,13 +93,18 @@ def process_object(notification, context=None, replay_run=None):
             raise RuntimeError("integration_disabled_or_missing")
         if config["bucket"] != bucket or not key.startswith(config["prefix"]):
             raise InvalidRecord("binding_mismatch")
-        aws = AwsHandler(logger=logger)
-        rules = load_detection_rules(aws, logger, rule_kind="signal", include_disabled=True)
-        lists = load_detection_lists(aws, logger)
-        if config["kind"] == "falco":
-            by_id = {r["rule_id"]: r for r in stock_falco_rules()}
-            by_id.update({r["rule_id"]: r for r in rules})
-            rules = list(by_id.values())
+        if review_snapshot is not None:
+            config = review_snapshot["config"]
+            rules = json.loads(review_snapshot["rules_json"])
+            lists = json.loads(review_snapshot["lists_json"])
+        else:
+            aws = AwsHandler(logger=logger)
+            rules = load_detection_rules(aws, logger, rule_kind="signal", include_disabled=True)
+            lists = load_detection_lists(aws, logger)
+            if config["kind"] == "falco":
+                by_id = {r["rule_id"]: r for r in stock_falco_rules()}
+                by_id.update({r["rule_id"]: r for r in rules})
+                rules = list(by_id.values())
         job = pinned(
             table,
             {
@@ -175,6 +180,7 @@ def process_object(notification, context=None, replay_run=None):
                     detection["detection_id"] = identity(
                         event_id, detection["rule_id"], job["rules_json"]
                     )
+                    detection["identity_version"] = "opencdr.ingestion-detection-id/1"
                     # Existing table keys are severity/day + ISO timestamp. Preserve
                     # receipt time and append deterministic fractional-second precision
                     # to avoid collisions without changing existing AWS signal keys.
@@ -239,7 +245,63 @@ def lambda_handler(event, context):
     for message in event.get("Records", []):
         try:
             body = json.loads(message["body"])
+            from .reviewed_mutations import enforced
+
+            if "reviewed_job" in body:
+                from .reviewed_jobs import ReplayGuard
+
+                if set(body) != {"reviewed_job"}:
+                    raise InvalidRecord("invalid_reviewed_replay")
+                table = boto3.resource("dynamodb").Table(os.environ["INGESTION_TABLE_NAME"])
+                guard = ReplayGuard(body["reviewed_job"], table)
+                if not guard.preflight():
+                    continue
+                source = guard.claim()
+                if source is None:
+                    continue
+                notification = {
+                    "eventSource": "aws:s3",
+                    "eventName": "ObjectCreated:Replay",
+                    "s3": {
+                        "bucket": {"name": source["bucket"]},
+                        "object": {
+                            "key": quote_plus(source["key"]),
+                            "versionId": source["version_id"],
+                        },
+                    },
+                }
+                try:
+                    process_object(
+                        notification, context, replay_run=guard.approval_id, review_snapshot=source
+                    )
+                    replay_id = identity(
+                        guard.row["operation"]["integration_id"],
+                        source["bucket"],
+                        source["key"],
+                        source["version_id"],
+                        guard.approval_id,
+                    )
+                    observed = table.get_item(
+                        Key={"pk": source["pk"], "sk": "JOB#" + replay_id}, ConsistentRead=True
+                    ).get("Item", {})
+                    state = (
+                        "succeeded"
+                        if observed.get("status") == "DISPATCHED"
+                        else "failed"
+                        if observed.get("status") in {"PARTIAL", "QUARANTINED"}
+                        else "unknown"
+                    )
+                except Exception:
+                    # Parsing or sending may already have completed. Never replay
+                    # uncertain work automatically, even after a lost response.
+                    guard.finish("unknown", "reviewed_replay_interrupted")
+                    continue
+                guard.finish(state, "analysis_replay_processed")
+                continue
             if "replay" in body:
+                if enforced():
+                    emit_metric("IngestionUnreviewedReplayDenied")
+                    continue
                 replay = body["replay"]
                 table = boto3.resource("dynamodb").Table(os.environ["INGESTION_TABLE_NAME"])
                 job = table.get_item(

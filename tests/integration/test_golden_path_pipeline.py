@@ -108,7 +108,7 @@ def test_correlation_alert_disable_user_receives_real_actor_user_name(monkeypatc
     # publisher.py's _load_payload/aws.sqs_send: the alert dict itself,
     # not wrapped in a "detection_event" key.
     dredge = MagicMock()
-    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None: dredge)
+    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None, force_dry_run=False: dredge)
     logger = MagicMock()
 
     responder._process_record(_sqs_record(alert), "req-1", "rh-golden-path", logger)
@@ -138,7 +138,7 @@ def test_signal_level_disable_user_still_works(monkeypatch):
     alert_item["raw_event"] = normalized.raw_event
 
     dredge = MagicMock()
-    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None: dredge)
+    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None, force_dry_run=False: dredge)
     logger = MagicMock()
 
     responder._process_record(_sqs_record(alert_item), "req-2", "rh-golden-path-2", logger)
@@ -192,7 +192,7 @@ def test_cross_source_correlation_actor_based_disable_user(monkeypatch):
     }
 
     dredge = MagicMock()
-    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None: dredge)
+    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None, force_dry_run=False: dredge)
     logger = MagicMock()
 
     responder._process_record(_sqs_record(alert), "req-3", "rh-golden-path-3", logger)
@@ -265,7 +265,7 @@ def test_security_group_rule_revoked_with_translated_shape(monkeypatch):
     alert_item = {**detection, "raw_event": normalized.raw_event}
 
     dredge = MagicMock()
-    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None: dredge)
+    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None, force_dry_run=False: dredge)
     logger = MagicMock()
 
     responder._process_record(_sqs_record(alert_item), "req-4", "rh-golden-path-4", logger)
@@ -310,7 +310,7 @@ def test_security_group_rollback_round_trips_end_to_end(monkeypatch):
         success=True,
         details={"ingress_rules_revoked": 1},
     )
-    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None: dredge)
+    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None, force_dry_run=False: dredge)
 
     written_items: list[dict] = []
     actions_table = MagicMock()
@@ -337,7 +337,9 @@ def test_security_group_rollback_round_trips_end_to_end(monkeypatch):
         success=True,
         details={"ingress_rules_authorized": 1},
     )
-    monkeypatch.setattr(ir_rollback, "_get_dredge", lambda role_arn=None: rollback_dredge)
+    monkeypatch.setattr(
+        ir_rollback, "_get_dredge", lambda role_arn=None, force_dry_run=False: rollback_dredge
+    )
     monkeypatch.setattr(ir_rollback, "_recent_action_count", lambda: 0)
 
     rollback_table = MagicMock()
@@ -407,7 +409,7 @@ def test_disable_user_rollback_round_trips_end_to_end(monkeypatch):
             "inline_policies": {"backdoor-policy": {"Version": "2012-10-17", "Statement": []}},
         },
     )
-    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None: dredge)
+    monkeypatch.setattr(responder, "_get_dredge", lambda role_arn=None, force_dry_run=False: dredge)
 
     written_items: list[dict] = []
     actions_table = MagicMock()
@@ -429,7 +431,9 @@ def test_disable_user_rollback_round_trips_end_to_end(monkeypatch):
     rollback_dredge.aws_ir.response.restore_user.return_value = OperationResult(
         operation="restore_user", target="user=attacker", success=True, details={}
     )
-    monkeypatch.setattr(ir_rollback, "_get_dredge", lambda role_arn=None: rollback_dredge)
+    monkeypatch.setattr(
+        ir_rollback, "_get_dredge", lambda role_arn=None, force_dry_run=False: rollback_dredge
+    )
     monkeypatch.setattr(ir_rollback, "_recent_action_count", lambda: 0)
 
     rollback_table = MagicMock()

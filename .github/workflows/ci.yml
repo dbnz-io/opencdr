@@ -107,8 +107,8 @@ jobs:
 
       - name: Lint
         run: |
-          ruff check src tests scripts mcp_server
-          ruff format --check src tests scripts mcp_server
+          ruff check src tests scripts
+          ruff format --check src tests scripts
 
       - name: Type check
         run: mypy src
@@ -128,6 +128,9 @@ jobs:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     needs: [validate-rules, secrets-scan, node-supply-chain, python-quality]
+    defaults:
+      run:
+        working-directory: core
     permissions:
       contents: read
 
@@ -143,11 +146,29 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: true
+          path: core
+
+      - name: Check out pinned opencdr-fleet-manager integration sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: dbnz-io/opencdr-fleet-manager
+          ref: d76013b463357f8402947e514c4c4e7bbccf00a1
+          path: opencdr-fleet-manager
+          persist-credentials: false
+
+      - name: Check out pinned opencdr-deploy integration sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: dbnz-io/opencdr-deploy
+          ref: 2e0b9c3f039d9034494d2c9d9189b2a4af4d7e69
+          path: opencdr-deploy
+          persist-credentials: false
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+          cache-dependency-path: core/requirements-dev.txt
 
       - name: Install dependencies
         run: pip install --require-hashes -r requirements-dev.txt
@@ -175,5 +196,5 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-badge
-          path: coverage-badge.svg
+          path: core/coverage-badge.svg
           retention-days: 90

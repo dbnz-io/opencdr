@@ -15,9 +15,15 @@
     "capabilities"
   ],
   "properties": {
-    "$schema": { "type": "string" },
-    "manifest_version": { "const": "1.0.0" },
-    "product": { "const": "OpenCDR Core" },
+    "$schema": {
+      "type": "string"
+    },
+    "manifest_version": {
+      "const": "1.0.0"
+    },
+    "product": {
+      "const": "OpenCDR Core"
+    },
     "release_version": {
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
@@ -26,30 +32,91 @@
       "type": "string",
       "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
-    "deployment_model": { "const": "single-account-home-region" },
+    "deployment_model": {
+      "const": "single-account-home-region"
+    },
     "runtime": {
       "type": "object",
-      "required": ["provider", "python", "regions"],
+      "required": [
+        "provider",
+        "python",
+        "regions"
+      ],
       "additionalProperties": false,
       "properties": {
-        "provider": { "const": "aws" },
-        "python": { "type": "string" },
-        "regions": { "const": "home-plus-regional-collectors" }
+        "provider": {
+          "const": "aws"
+        },
+        "python": {
+          "type": "string"
+        },
+        "regions": {
+          "const": "home-plus-regional-collectors"
+        }
       }
     },
     "contracts": {
       "type": "object",
-      "required": ["health_endpoint", "configuration_bundle_schema", "alert_schema"],
+      "required": [
+        "health_endpoint",
+        "configuration_bundle_schema",
+        "alert_schema"
+      ],
       "additionalProperties": false,
       "properties": {
-        "health_endpoint": { "const": "GET /status" },
-        "configuration_bundle_schema": { "type": "string" },
-        "alert_schema": { "type": "string" }
+        "health_endpoint": {
+          "const": "GET /status"
+        },
+        "configuration_bundle_schema": {
+          "type": "string"
+        },
+        "alert_schema": {
+          "type": "string"
+        },
+        "rule_bundle_schema": {
+          "type": "string"
+        },
+        "rule_contract_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "detection_feed_schema": {
+          "type": "string"
+        },
+        "detection_consumer_schema": {
+          "type": "string"
+        },
+        "detection_backfill_schema": {
+          "type": "string"
+        },
+        "detection_query_schema": {
+          "type": "string"
+        },
+        "detection_handoff_schema": {
+          "type": "string"
+        },
+        "detection_recovery_schema": {
+          "const": "management/schemas/detection-recovery.schema.json"
+        },
+        "detection_handling_schema": {
+          "type": "string"
+        },
+        "operational_case_schema": {
+          "type": "string"
+        },
+        "response_outcome_schema": {
+          "const": "management/schemas/response-outcome.schema.json"
+        },
+        "content_library_schema": {
+          "const": "management/schemas/content-library.schema.json"
+        }
       }
     },
     "capabilities": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "uniqueItems": true
     }
   }

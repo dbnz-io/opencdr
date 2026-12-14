@@ -86,8 +86,8 @@ Two one-time steps in the AWS account are required before any of this reports re
 Once both are done, get a spend breakdown for a stage with:
 
 ```bash
-./scripts/cost_report.sh --stage dev
-./scripts/cost_report.sh --stage prod --granularity MONTHLY --start 2026-07-01 --end 2026-08-01
+opencdr-deploy --deployment dev cost
+opencdr-deploy --deployment production cost --granularity MONTHLY --start 2026-07-01 --end 2026-08-01
 ```
 
 ## Portability — the honest tradeoff

@@ -1,7 +1,7 @@
 """Tests for the REST API handler (src/handlers/api.py).
 
 These are characterization tests: they lock in *current* behavior (including
-known gaps such as no semantic rule validation and a repr(e) leak on 500s)
+known gaps such as no semantic rule validation)
 so future fixes to those gaps show up as deliberate, visible diffs here
 rather than silent regressions. GET /settings redaction is covered here
 (TestSettingsCrud.test_get_settings_redacts_credentials) and further in
@@ -86,13 +86,48 @@ VALID_RULE_BODY = {
 
 
 class TestStatusAndHelp:
+    def test_status_reports_deployment_flags_and_quota_without_inferring_defaults(
+        self, monkeypatch
+    ):
+        for name in (
+            "OPENCDR_ARCHIVE_ENABLED",
+            "OPENCDR_XRAY_ENABLED",
+            "OPENCDR_MANAGEMENT_MONTHLY_QUOTA",
+        ):
+            monkeypatch.delenv(name, raising=False)
+        body = body_of(api.lambda_handler(make_event("GET", "/status"), make_context()))
+        assert body["features"] == {"archive_enabled": None, "xray_enabled": None}
+        assert body["management_api"]["monthly_quota"] is None
+        monkeypatch.setenv("OPENCDR_ARCHIVE_ENABLED", "true")
+        monkeypatch.setenv("OPENCDR_XRAY_ENABLED", "false")
+        monkeypatch.setenv("OPENCDR_MANAGEMENT_MONTHLY_QUOTA", "1000000")
+        body = body_of(api.lambda_handler(make_event("GET", "/status"), make_context()))
+        assert body["features"] == {"archive_enabled": True, "xray_enabled": False}
+        assert body["management_api"]["monthly_quota"] == 1000000
+
+    def test_status_advertises_explicit_backward_compatible_rule_contracts(self):
+        from src.domain.library_evaluator import manifest_contract_version
+        from src.domain.rule_schema import SUPPORTED_RULE_CONTRACT_VERSIONS
+
+        response = api.lambda_handler(make_event("GET", "/status"), make_context())
+        assert response["statusCode"] == 200
+        capabilities = body_of(response)["capabilities"]
+        supported = capabilities["supported_rule_contract_versions"]
+        assert supported == list(SUPPORTED_RULE_CONTRACT_VERSIONS) == ["3.0.0", "3.1.0", "3.2.0"]
+        assert capabilities["rule_contract"] == "3.2.0" == supported[-1]
+        # Older native Library documents deliberately compile to 3.1 under the
+        # latest evaluator; consumers must use the explicitly supported range.
+        assert manifest_contract_version([VALID_RULE_BODY]) == "3.1.0"
+        assert manifest_contract_version([VALID_RULE_BODY]) in supported
+        assert "3.3.0" not in supported
+
     def test_status_ok(self):
         resp = api.lambda_handler(make_event("GET", "/status"), make_context())
         assert resp["statusCode"] == 200
         body = body_of(resp)
         assert body["status"] == "ok"
         assert body["product"] == "OpenCDR Core"
-        assert body["management_contract_version"] == "2.0.0"
+        assert body["management_contract_version"] == "2.1.0"
         assert body["security_profile"] == "standard"
         assert body["capabilities"]["account_local"] is True
         assert set(body["deployment"]) == {"stage", "account_id", "home_region"}
@@ -1174,8 +1209,7 @@ class TestBodyParsingAndErrors:
         resp = api.lambda_handler(make_event("POST", "/rules"), make_context())
         assert resp["statusCode"] == 400
 
-    def test_unexpected_exception_returns_500_with_repr(self):
-        """Documents the known gap: raw repr(e) is leaked into the response body."""
+    def test_unexpected_exception_returns_generic_500(self):
         with patch.object(api, "signals_table") as mock_table:
             mock_table.query.side_effect = RuntimeError("boom: table on fire")
             resp = api.lambda_handler(
@@ -1183,7 +1217,8 @@ class TestBodyParsingAndErrors:
             )
         assert resp["statusCode"] == 500
         body = body_of(resp)
-        assert "boom: table on fire" in body["message"]
+        assert body["message"] == "Internal server error"
+        assert "boom: table on fire" not in json.dumps(body)
         assert body["request_id"] == "test-req-id"
 
     def test_request_context_v2_event_shape_is_supported(self):

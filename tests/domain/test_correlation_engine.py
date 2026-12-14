@@ -127,6 +127,15 @@ def engine_with(signals) -> CorrelationEngine:
     return CorrelationEngine(repo=FakeSignalsRepo(signals))
 
 
+def test_shadow_signal_cannot_trigger_or_count_toward_production_correlation():
+    production = make_signal(timestamp=ts())
+    shadow = {**make_signal(timestamp=ts(-1)), "evaluation_mode": "shadow"}
+    engine = engine_with([production, shadow])
+    rules = [make_rule(threshold=2)]
+    assert engine.correlate(new_signal=shadow, rules=rules, now=NOW) == []
+    assert engine.correlate(new_signal=production, rules=rules, now=NOW) == []
+
+
 # ----------------------------
 # Threshold logic
 # ----------------------------

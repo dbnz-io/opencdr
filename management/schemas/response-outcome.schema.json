@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencdr.dev/schemas/response-outcome/1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "attempt_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "source_detection_id": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "action_id": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "module": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "operation": {
+      "enum": [
+        "response",
+        "rollback"
+      ]
+    },
+    "state": {
+      "enum": [
+        "accepted",
+        "started",
+        "succeeded",
+        "failed",
+        "skipped",
+        "denied",
+        "dry-run",
+        "unknown"
+      ]
+    },
+    "effective_state": {
+      "enum": [
+        "accepted",
+        "started",
+        "succeeded",
+        "failed",
+        "skipped",
+        "denied",
+        "dry-run",
+        "unknown"
+      ]
+    },
+    "code": {
+      "type": "string"
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "execution_claimed": {
+      "type": "boolean"
+    },
+    "dry_run": {
+      "type": "boolean"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "executor": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "attempt_id",
+    "source_detection_id",
+    "action_id",
+    "module",
+    "operation",
+    "state",
+    "effective_state",
+    "code",
+    "rev",
+    "execution_claimed",
+    "dry_run",
+    "created_at",
+    "updated_at",
+    "executor"
+  ]
+}

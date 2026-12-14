@@ -1,5 +1,7 @@
 # Incident Response
 
+> **Public CI** runs validation only. Deployment, AWS verification and scheduled monitoring described below require your own deployment pipeline.
+
 *What the `responder` Lambda can do automatically, how it authorizes itself, and the safety controls around it.*
 
 ## Response modules
@@ -71,7 +73,7 @@ The "Needs" column lists both the fixed `response_actions[].target` keys and wha
 
 Each module runs through [`dredge`](https://github.com/dbnz-io/dredge) (a pinned dependency, `dredge.aws_ir.response`), not against `responder`'s own credentials — see below.
 
-**CI deploys in simulation mode (`DREDGE_DRY_RUN=true`) by default.** Ordinary pushes to `main` remain dry-run, and the manual workflow checkbox defaults to dry-run. A live-IR deployment therefore requires an explicit manual run with that checkbox disabled, in addition to loading rules with response modules enabled.
+Verify `DREDGE_DRY_RUN=true` before testing. Review your deployment settings before enabling live response.
 
 `serverless.yml` also falls back to `${env:DREDGE_DRY_RUN, 'true'}` when `DREDGE_DRY_RUN` is unset, so local and CI deployments share the same safe default.
 

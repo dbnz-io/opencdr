@@ -78,4 +78,5 @@ class TestStatus:
         with pytest.raises(SystemExit):
             _run_status(api_response=(403, {"message": "forbidden"}))
         out = capsys.readouterr().out
-        assert "forbidden" in out.lower()
+        assert "request failed" in out.lower()
+        assert "forbidden" not in out.lower()

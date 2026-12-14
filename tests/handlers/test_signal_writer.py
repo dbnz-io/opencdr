@@ -179,3 +179,30 @@ class TestMixedBatch:
 
         assert result == {"batchItemFailures": [{"itemIdentifier": "msg-2"}]}
         assert instance.put_signal_if_not_exists.call_count == 3
+
+
+def test_deadline_returns_only_unprocessed_records_for_retry():
+    patcher, instance = patched_aws_handler()
+    ctx = make_context()
+    ctx.get_remaining_time_in_millis.side_effect = [10000, 4000]
+    records = [make_record({"detection_id": str(n)}, str(n)) for n in range(3)]
+    with patcher, patch("src.handlers.signal_writer.emit_metric"):
+        result = signal_writer.lambda_handler(make_event(records), ctx)
+    assert instance.put_signal_if_not_exists.call_count == 1
+    assert result == {"batchItemFailures": [{"itemIdentifier": "1"}, {"itemIdentifier": "2"}]}
+
+
+def test_native_feed_failure_logs_only_safe_diagnostics():
+    patcher, _ = patched_aws_handler(raises=RuntimeError("secret event body"))
+    with patcher, patch("src.handlers.signal_writer.Logger") as logger:
+        result = signal_writer.lambda_handler(
+            make_event([make_record({"secret": "payload"})]), make_context()
+        )
+    logged = logger.return_value.error.call_args.kwargs
+    assert logged["event_name"] == "SIGNAL_WRITE_RETRY"
+    assert logged["details"] == {
+        "message_id": "msg-1",
+        "error_type": "RuntimeError",
+        "error_code": "",
+    }
+    assert "secret" not in str(logged) and result["batchItemFailures"]

@@ -59,6 +59,21 @@ def test_documented_paths_cover_served_routes():
     expected = {
         "/status",
         "/help",
+        "/detections",
+        "/detections/detail",
+        "/detections/summary",
+        "/detections/consumers/{consumer_id}",
+        "/detections/consumers/{consumer_id}/read",
+        "/detections/consumers/{consumer_id}/ack",
+        "/detections/storage",
+        "/detections/recoveries/{recovery_id}",
+        "/detections/recoveries/{recovery_id}/apply",
+        "/detections/consumers/{consumer_id}/recover",
+        "/detections/consumers/{consumer_id}/reconcile",
+        "/detections/consumers/{consumer_id}/reconciliations",
+        "/detections/backfills/{job_id}",
+        "/detections/backfills/{job_id}/step",
+        "/detections/backfills/{job_id}/results",
         "/signals",
         "/signals/stats",
         "/logs",
@@ -141,3 +156,13 @@ def test_ir_scopes_and_optimistic_concurrency_documented():
     assert "expected_rev" in schemas["SettingsWrite"]["properties"]
     # IR action + role schemas exist
     assert "IRAction" in schemas and "IRRole" in schemas
+
+
+def test_all_detection_routes_declare_only_the_defined_iam_security_scheme():
+    spec = _spec()
+    for path, methods in spec["paths"].items():
+        if path.startswith("/detections"):
+            for method, operation in methods.items():
+                if method in {"get", "post", "put", "delete"}:
+                    assert operation["security"] == [{"AwsSigV4": []}], path
+                    assert "AwsSigV4" in spec["components"]["securitySchemes"]

@@ -1,0 +1,18 @@
+# Retain every default rule. These reviewed findings are exact checksum entries.
+# New/changed entries are scanned normally; do not add credentials here.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Verified SHA-256 inventory entries, not credentials"
+condition = "AND"
+regexTarget = "line"
+targetRules = ["generic-api-key"]
+paths = [ '''(?:^|/)management/shared\-contracts\.json$''' ]
+regexes = [
+  '''^\s*"approval_api_sha256": "62eba5d13aabd3428b39d268f9a522fae86273a9490a767d0ddfa8cfde67e937",?\s*$''',
+  '''^\s*"case_api_sha256": "079adc99e77a26e0f84a1b2917d9c435bf5877024fb09757692a34c165ef7809",?\s*$''',
+  '''^\s*"library_api_sha256": "5fb78cfed24617914baed462fe2875c31a1977e85acaefbfc7d4b782906681c2",?\s*$''',
+  '''^\s*"routing_api_sha256": "ce89f2cc241076197517bd28bb261626170549ffd8d074c61c701e4eb59ce2c5",?\s*$''',
+]
+

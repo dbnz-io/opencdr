@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencdr.dev/schemas/detection-backfill/1.0.0",
+  "title": "Retained-source backfill job",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "job_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,80}$"
+    },
+    "deployment": {
+      "type": "object",
+      "required": [
+        "account_id",
+        "home_region",
+        "stage"
+      ],
+      "properties": {
+        "account_id": {
+          "type": "string",
+          "pattern": "^[0-9]{12}$"
+        },
+        "home_region": {
+          "type": "string"
+        },
+        "stage": {
+          "type": "string"
+        }
+      }
+    },
+    "source_table": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "start_cursor": {
+      "type": "string"
+    },
+    "start_sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "end_cursor": {
+      "type": "string"
+    },
+    "history_complete": {
+      "const": false
+    },
+    "scan_consistency": {
+      "const": "strong_per_item_not_snapshot"
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "state": {
+      "enum": [
+        "planned",
+        "running",
+        "completed"
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "published",
+        "expired",
+        "invalid",
+        "conflict"
+      ],
+      "properties": {
+        "published": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expired": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflict": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "plan_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "retained_source_scan_complete": {
+      "const": true
+    },
+    "source_table_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "feed_table_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "job_id",
+    "deployment",
+    "source_table",
+    "reason",
+    "created_by",
+    "created_at",
+    "start_cursor",
+    "start_sequence",
+    "history_complete",
+    "scan_consistency",
+    "rev",
+    "state",
+    "counts",
+    "plan_digest"
+  ]
+}

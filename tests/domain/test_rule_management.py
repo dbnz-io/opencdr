@@ -91,3 +91,20 @@ def test_correlation_candidate_evaluates_ordered_signal_sequence():
     result = evaluate_candidate(rule, signals)
     assert result["valid"] is True
     assert result["matches"][-1]["match_count"] == 2
+
+
+def test_condition_operator_contract_and_nested_list_dependencies():
+    rule = signal_rule(
+        conditions=[
+            {
+                "op": "any_of",
+                "value": [[{"field": "actor.user_name", "op": "in_list", "list_id": "admins"}]],
+            }
+        ]
+    )
+    contract = rule_contract()
+    assert "any_of" in contract["condition_operators"]
+    assert contract["condition_groups"]["semantics"] == "OR of non-nested AND groups"
+    result = validate_candidate(rule, available_lists=set())
+    assert result["valid"] is False
+    assert result["errors"][0]["code"] == "missing_list"

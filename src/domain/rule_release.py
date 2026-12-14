@@ -7,7 +7,9 @@ import json
 from copy import deepcopy
 from typing import Any
 
-from .rule_management import RULE_CONTRACT_VERSION, validate_candidate
+from .rule_management import validate_candidate
+from .rule_schema import SUPPORTED_RULE_CONTRACT_VERSIONS
+from .rule_tags import normalize_rule_tags
 
 OBSERVATION_FIELDS = {
     "rev",
@@ -32,7 +34,11 @@ def canonical(value: Any) -> Any:
 
 
 def manifest_digest(manifest: dict[str, Any]) -> str:
-    content = {key: value for key, value in manifest.items() if key != "manifest_digest"}
+    content = {
+        key: value
+        for key, value in manifest.items()
+        if key not in {"manifest_digest", "expected_plan_digest"}
+    }
     return hashlib.sha256(
         json.dumps(canonical(content), sort_keys=True, separators=(",", ":"), default=str).encode()
     ).hexdigest()
@@ -56,12 +62,13 @@ def validate_manifest(manifest: Any) -> dict[str, Any]:
             errors.append(
                 {"code": "missing_field", "path": field, "message": f"{field} is required"}
             )
-    if manifest.get("contract_version") != RULE_CONTRACT_VERSION:
+    contract = manifest.get("contract_version")
+    if contract not in SUPPORTED_RULE_CONTRACT_VERSIONS:
         errors.append(
             {
                 "code": "contract_mismatch",
                 "path": "contract_version",
-                "message": f"contract_version must be {RULE_CONTRACT_VERSION}",
+                "message": f"contract_version must be one of {list(SUPPORTED_RULE_CONTRACT_VERSIONS)}",
             }
         )
     rules = manifest.get("rules")
@@ -100,7 +107,9 @@ def validate_manifest(manifest: Any) -> dict[str, Any]:
                 }
             )
             continue
-        result = validate_candidate(rule, available_lists=None)
+        result = validate_candidate(
+            rule, contract_version=contract if isinstance(contract, str) else None
+        )
         errors.extend(
             {**item, "path": f"rules[{index}].{item['path']}"} for item in result["errors"]
         )
@@ -126,6 +135,8 @@ def validate_manifest(manifest: Any) -> dict[str, Any]:
 
 def release_payload(rule: dict[str, Any], manifest: dict[str, Any]) -> dict[str, Any]:
     payload = deepcopy(rule)
+    if "tags" in payload:
+        payload["tags"] = normalize_rule_tags(payload["tags"])
     payload.update(
         {
             "release_id": manifest["release_id"],
@@ -133,7 +144,7 @@ def release_payload(rule: dict[str, Any], manifest: dict[str, Any]) -> dict[str,
             "contract_version": manifest["contract_version"],
             "content_fingerprint": hashlib.sha256(
                 json.dumps(
-                    canonical(rule), sort_keys=True, separators=(",", ":"), default=str
+                    canonical(payload), sort_keys=True, separators=(",", ":"), default=str
                 ).encode()
             ).hexdigest(),
         }
@@ -195,3 +206,18 @@ def plan_release(existing: list[dict[str, Any]], manifest: dict[str, Any]) -> li
             item["rule_id"],
         ),
     )
+
+
+def plan_digest(existing: list[dict[str, Any]], manifest: dict[str, Any]) -> str:
+    """Bind approval to content, observed revisions and the exact removal set."""
+    snapshot = sorted(
+        existing, key=lambda item: (str(item.get("rule_kind")), str(item.get("rule_id")))
+    )
+    value = {
+        "manifest_digest": manifest_digest(manifest),
+        "observed": snapshot,
+        "operations": plan_release(existing, manifest),
+    }
+    return hashlib.sha256(
+        json.dumps(value, sort_keys=True, separators=(",", ":"), default=str).encode()
+    ).hexdigest()

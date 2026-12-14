@@ -107,3 +107,52 @@ class TestCorrelationThresholdBounds:
         out = api._normalize_rule_payload(self._payload(), force_rule_id=None)
         assert "threshold" not in out
         assert "time_window_seconds" not in out
+
+
+class TestBoundedTypedConditions:
+    def test_group_is_retained_and_not_flattened_to_broader_and(self):
+        condition = {
+            "op": "any_of",
+            "value": [[{"field": "activity_name", "op": "equals", "value": "StopLogging"}]],
+        }
+        result = api._normalize_rule_payload(
+            {"rule_kind": "signal", "conditions": [condition]}, force_rule_id=None
+        )
+        assert result["conditions"] == [condition]
+
+    @pytest.mark.parametrize(
+        "condition",
+        [
+            {"op": "any_of", "value": []},
+            {"op": "any_of", "value": [[{"op": "any_of", "value": []}]]},
+            {"field": "activity_name", "op": "boolean_equals", "value": "false"},
+            {"field": "activity_name", "op": "array_contains", "value": ["all"]},
+        ],
+    )
+    def test_invalid_group_or_typed_scalar_is_rejected(self, condition):
+        with pytest.raises(ValueError):
+            api._normalize_rule_payload(
+                {"rule_kind": "signal", "conditions": [condition]}, force_rule_id=None
+            )
+
+    def test_nested_custom_source_cannot_bypass_response_restriction(self):
+        with pytest.raises(ValueError, match="Falco/custom"):
+            api._normalize_rule_payload(
+                {
+                    "rule_kind": "signal",
+                    "response_module": "enable_cloudtrail_logging",
+                    "conditions": [
+                        {
+                            "op": "any_of",
+                            "value": [[{"field": "source", "op": "equals", "value": "custom"}]],
+                        }
+                    ],
+                },
+                force_rule_id=None,
+            )
+
+    def test_root_group_is_not_silently_ignored(self):
+        with pytest.raises(ValueError, match="root field"):
+            api._normalize_rule_payload(
+                {"rule_kind": "signal", "conditions": [], "any_of": []}, force_rule_id=None
+            )

@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencdr.dev/schemas/detection-handling/1.0.0",
+  "title": "Core-owned detection handling; manual SIEM references remain unverified",
+  "$ref": "#/$defs/state",
+  "$defs": {
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "open",
+            "acknowledged",
+            "resolved",
+            "dismissed"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "untriaged",
+            "true-positive",
+            "benign-expected",
+            "false-positive",
+            "duplicate",
+            "insufficient-context"
+          ]
+        },
+        "assigned_to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "external_refs": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "integration_id": {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              "incident_id": {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 1024,
+                "pattern": "^https://"
+              },
+              "status": {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              "provenance": {
+                "const": "manual"
+              },
+              "sync_state": {
+                "const": "unverified"
+              },
+              "last_synced_at": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "integration_id",
+              "incident_id",
+              "url",
+              "status",
+              "provenance",
+              "sync_state",
+              "last_synced_at"
+            ]
+          }
+        },
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "rev": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "updated_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "disposition",
+        "assigned_to",
+        "note",
+        "external_refs",
+        "schema_version",
+        "rev",
+        "updated_at",
+        "updated_by"
+      ]
+    },
+    "update": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expected_rev": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "request_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 1000,
+          "minLength": 1
+        },
+        "changes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "open",
+                "acknowledged",
+                "resolved",
+                "dismissed"
+              ]
+            },
+            "disposition": {
+              "enum": [
+                "untriaged",
+                "true-positive",
+                "benign-expected",
+                "false-positive",
+                "duplicate",
+                "insufficient-context"
+              ]
+            },
+            "assigned_to": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "external_refs": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "integration_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "minLength": 1
+                  },
+                  "incident_id": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "pattern": "^https://"
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "integration_id",
+                  "incident_id",
+                  "url",
+                  "status"
+                ]
+              }
+            }
+          },
+          "required": [],
+          "minProperties": 1
+        }
+      },
+      "required": [
+        "expected_rev",
+        "request_id",
+        "reason",
+        "changes"
+      ]
+    }
+  },
+  "type": "object"
+}

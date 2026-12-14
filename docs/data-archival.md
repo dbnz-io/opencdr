@@ -1,5 +1,7 @@
 # Data Archival & Retention
 
+> **Public CI** runs validation only. Deployment, AWS verification and scheduled monitoring described below require your own deployment pipeline.
+
 *How the optional Firehose-to-S3 archive works, how it interacts with DynamoDB TTL, and how to query it.*
 
 ## Enabling or disabling the archive

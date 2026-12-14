@@ -1,5 +1,5 @@
 service: opencdr
-frameworkVersion: "4"
+frameworkVersion: "4.45.0"
 
 params:
   default:
@@ -8,10 +8,15 @@ params:
     alertEmail: ""  # email for security detection alerts; can match alarmEmail
     monthlyBudgetUsd: "50"  # threshold for the AWS Budgets cost alert -- override with --param="monthlyBudgetUsd=<amount>"
     orgId: ""  # legacy central-ingestion compatibility only; new installs deploy one Core per account
-    coreVersion: "1.3.0"  # release-manifest.json; overridden for immutable releases
-    managementContractVersion: "2.0.0"
+    coreVersion: "1.3.1"  # release-manifest.json; overridden for immutable releases
+    managementContractVersion: "2.1.0"
+    detectionReplayDays: "7"  # supported 7–30 days; payload objects retain 90 days
+    legacyApiEnabled: "false"
+    managementPrincipalArns: ""  # comma-separated exact cross-account invoke role ARNs
+    managementMonthlyRequestQuota: "10000"  # increase explicitly for one-minute fleet polling
     xrayEnabled: "false"  # opt in to X-Ray traces; CloudWatch observability remains enabled
     archiveEnabled: "false"  # opt in to DynamoDB Streams -> Firehose -> S3 delivery; TTL remains enabled
+    reviewEnforcement: "true"  # guarded candidate: direct configuration mutations require owner review
     securityProfile: "standard"  # standard|hardened; protects only resources owned by this stack
 
 package:
@@ -22,9 +27,12 @@ package:
     # enter a Lambda merely because somebody forgot to extend a denylist.
     - '!**'
     - 'src/**'
+    - '!src/**/__pycache__/**'
+    - '!src/**/*.pyc'
 
 provider:
   name: aws
+  endpointType: REGIONAL
   runtime: python3.12
   region: ${opt:region, 'us-east-1'}
   stage: ${opt:stage, 'dev'}
@@ -72,15 +80,38 @@ provider:
       mode: perFunction
 
   apiGateway:
+    resourcePolicy:
+      - Effect: Allow
+        Principal: '*'
+        Action: execute-api:Invoke
+        Resource:
+          - execute-api:/*/*/status
+          - execute-api:/*/*/help
+          - execute-api:/*/*/rules*
+          - execute-api:/*/*/rule-releases/*
+          - execute-api:/*/*/lists*
+          - execute-api:/*/*/settings*
+          - execute-api:/*/*/signals*
+          - execute-api:/*/*/logs*
+          - execute-api:/*/*/ir-roles*
+          - execute-api:/*/*/ir-actions*
+          - execute-api:/*/*/integrations*
+      - Effect: Allow
+        Principal: '*'
+        Action: execute-api:Invoke
+        Resource: execute-api:/*/*/management/*
+        Condition:
+          ArnEquals:
+            aws:PrincipalArn: !Split [',', '${param:managementPrincipalArns}']
     apiKeys:
       # Bare name (no suffix) = full access, back-compat with the key
       # already deployed before route-level scoping existed (src/handlers/
       # api.py's _scopes_from_key_name). Suffixed keys are scoped to just
       # the dash-joined scopes in their name -- see docs/api-reference.md's
       # "API key scopes" section before adding more. The second key here
-      # carries all five scopes (mcp_server/ is the default OpenCDR
-      # management plane and needs to reach every route) but is still a
-      # separate, independently revocable key from the bare one above.
+      # carries all five scopes (the separately distributed opencdr-mcp
+      # management client needs to reach every route) but is still a separate,
+      # independently revocable key from the bare one above.
       - opencdrPlan:
           - ${self:service}-${self:provider.stage}-api-key
           - ${self:service}-${self:provider.stage}-api-key-read-rules-settings-ir_roles-ir_actions
@@ -94,13 +125,19 @@ provider:
     usagePlan:
       - opencdrPlan:
           quota:
-            limit: 10000
+            limit: ${param:managementMonthlyRequestQuota}
             period: MONTH
           throttle:
             burstLimit: 200
             rateLimit: 100
 
   environment:
+    LIBRARY_TABLE_NAME: !Ref LibraryTable
+    LIBRARY_BUCKET: !Ref LibraryBucket
+    OPENCDR_REVIEW_ENFORCEMENT: ${param:reviewEnforcement}
+    CASE_TABLE_NAME: !Ref CaseTable
+    CASE_EVIDENCE_BUCKET: !Ref CaseBucket
+    OPENCDR_REVISION_TRACKING: "true"
     STAGE: "${self:provider.stage}"
     # The X-Ray SDK also observes this standard switch. Keeping it on the
     # provider environment makes the deployment parameter apply uniformly to
@@ -122,6 +159,11 @@ provider:
     # logger.py) and api.py's read path both use these. The original
     # bare severity/service-keyed tables this migration replaced have
     # since been fully decommissioned.
+    DETECTION_FEED_TABLE_NAME: "${self:service}-${self:provider.stage}-detection-feed"
+    DETECTION_FEED_RETENTION_DAYS: "${param:detectionReplayDays}"
+    DETECTION_ACTIVATION_REQUIRED: "true"
+    # Deploy release export replaces this with the immutable runtime ZIP digest.
+    DETECTION_RUNTIME_ID: "unexported"
     SIGNALS_TABLE_NAME: "${self:service}-${self:provider.stage}-signals-table-v2"
     ALERTS_TABLE_NAME: "${self:service}-${self:provider.stage}-alerts-table"
     SETTINGS_TABLE_NAME: "${self:service}-${self:provider.stage}-settings-table"
@@ -242,24 +284,65 @@ functions:
       # aws.ssm         → SSM parameter access (rule 017)
       # aws.s3          → bucket ACL/policy changes (rule 018)
       # aws.rds         → snapshot made public (rule 019)
+      # aws.guardduty   → detector tampering (rule 013)
+      # aws.dynamodb    → export and Scan activity (rules 034–035)
+      # Existing sources keep writes and selected data/network events. Management reads
+      # are bounded to root activity and the named detection APIs below.
       - eventBridge:
           pattern:
-            source:
-              - "aws.signin"
-              - "aws.iam"
-              - "aws.sts"
-              - "aws.lambda"
-              - "aws.ec2"
-              - "aws.cloudtrail"
-              - "aws.config"
-              - "aws.securityhub"
-              - "aws.secretsmanager"
-              - "aws.ssm"
-              - "aws.s3"
-              - "aws.rds"
-            detail-type:
-              - "AWS API Call via CloudTrail"
-              - "AWS Console Sign In via CloudTrail"
+            $or:
+              - source: ["aws.signin"]
+                detail-type: ["AWS Console Sign In via CloudTrail"]
+              - detail-type: ["AWS API Call via CloudTrail"]
+                source: [
+                  "aws.signin", "aws.iam", "aws.sts", "aws.lambda", "aws.ec2",
+                  "aws.cloudtrail", "aws.config", "aws.securityhub", "aws.secretsmanager",
+                  "aws.ssm", "aws.s3", "aws.rds", "aws.guardduty", "aws.dynamodb"
+                ]
+                detail:
+                  userIdentity:
+                    type: ["Root"]
+              - detail-type: ["AWS API Call via CloudTrail"]
+                source: [
+                  "aws.signin", "aws.iam", "aws.sts", "aws.lambda", "aws.ec2",
+                  "aws.cloudtrail", "aws.config", "aws.securityhub", "aws.secretsmanager",
+                  "aws.ssm", "aws.s3", "aws.rds"
+                ]
+                detail:
+                  $or:
+                    - readOnly: [false, {exists: false}]
+                    - eventCategory: ["Data", "NetworkActivity"]
+              - detail-type: ["AWS API Call via CloudTrail"]
+                source: ["aws.guardduty"]
+                detail:
+                  eventSource: ["guardduty.amazonaws.com"]
+                  eventName:
+                    - "DeleteDetector"
+                    - "DisassociateFromMasterAccount"
+                    - "DisassociateMembers"
+                    - "UpdateDetector"
+                    - "DisassociateFromAdministratorAccount"
+              - detail-type: ["AWS API Call via CloudTrail"]
+                source: ["aws.dynamodb"]
+                detail:
+                  eventSource: ["dynamodb.amazonaws.com"]
+                  eventName: ["ExportTableToPointInTime"]
+              - detail-type: ["AWS API Call via CloudTrail"]
+                source: ["aws.dynamodb"]
+                detail:
+                  eventSource: ["dynamodb.amazonaws.com"]
+                  eventName: ["Scan"]
+                  eventCategory: ["Data"]
+              - detail-type: ["AWS API Call via CloudTrail"]
+                source: ["aws.secretsmanager"]
+                detail:
+                  eventSource: ["secretsmanager.amazonaws.com"]
+                  eventName: ["GetSecretValue", "BatchGetSecretValue"]
+              - detail-type: ["AWS API Call via CloudTrail"]
+                source: ["aws.ssm"]
+                detail:
+                  eventSource: ["ssm.amazonaws.com"]
+                  eventName: ["GetParameter", "GetParameters", "GetParametersByPath"]
 
   # -------------------------
   # Signal writer ← signals write queue → writes signals-table-v2
@@ -270,13 +353,19 @@ functions:
   # throttles a retry, not a lost signal.
   signalWriter:
     handler: src.handlers.signal_writer.lambda_handler
-    timeout: 25 # strictly under SQS's default 30s visibility timeout
+    timeout: 25 # queue visibility leaves room for throttling and retries
     memorySize: 256
     environment:
       SERVICE_NAME: "OPENCDR-SIGNAL-WRITER"
       LAMBDA_NAME: "${self:service}-${self:provider.stage}-signal-writer"
       SIGNALS_TABLE_NAME: "${self:service}-${self:provider.stage}-signals-table-v2"
     iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Query, dynamodb:DescribeTable]
+        Resource: !GetAtt DetectionFeedTable.Arn
+      - Effect: Allow
+        Action: [s3:PutObject]
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
       - Effect: Allow
         Action: [dynamodb:PutItem]
         Resource:
@@ -285,6 +374,7 @@ functions:
       - Effect: Allow
         Action:
           - dynamodb:PutItem
+          - dynamodb:GetItem
         Resource:
           - arn:aws:dynamodb:${self:provider.region}:*:table/${self:service}-${self:provider.stage}-signals-table-v2
       - Effect: Allow
@@ -305,6 +395,7 @@ functions:
           arn:
             Fn::GetAtt: [SignalsWriteQueue, Arn]
           batchSize: 10
+          maximumConcurrency: 2 # bound contention on the account-local journal head
           functionResponseType: ReportBatchItemFailures
 
   # -------------------------
@@ -545,6 +636,7 @@ functions:
     timeout: 30
     memorySize: 512
     environment:
+      OUTCOME_JOURNAL_REQUIRED: "true"
       DELIVERY_STATE_TABLE_NAME: !Ref DeliveryStateTable
       SERVICE_NAME: "OPENCDR-RESPONDER"
       LAMBDA_NAME: "${self:service}-${self:provider.stage}-incident-response"
@@ -561,6 +653,18 @@ functions:
       RESPONDER_RATE_LIMIT_MAX_ACTIONS: ${env:RESPONDER_RATE_LIMIT_MAX_ACTIONS, '20'}
       IR_ACTIONS_TABLE_NAME: "${self:service}-${self:provider.stage}-ir-actions-table"
     iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['OUTCOME#*', 'OUTCOME_EVENT#*', 'EFFECT#*']
       - Effect: Allow
         Action:
           - dynamodb:GetItem
@@ -620,6 +724,7 @@ functions:
         Resource: "*"
     events:
       - sqs:
+          functionResponseType: ReportBatchItemFailures
           arn:
             Fn::GetAtt: [ResponsesQueue, Arn]
           batchSize: 10
@@ -636,6 +741,7 @@ functions:
     timeout: 30
     memorySize: 512
     environment:
+      OUTCOME_JOURNAL_REQUIRED: "true"
       # Deliberately its own SERVICE_NAME, not responder's -- see
       # ir_rollback.py's module docstring: gives rollbacks their own
       # circuit-breaker budget instead of sharing/competing with
@@ -647,6 +753,33 @@ functions:
       OUTBOX_TABLE_NAME: "${self:service}-${self:provider.stage}-outbox-table"
       DREDGE_DRY_RUN: ${env:DREDGE_DRY_RUN, 'true'}
     iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['REVIEW#*', 'REVIEW_POLICY', 'REVIEW_GRANT#*', 'IDENTITY_AUTHORITY', 'IDENTITY_SUBJECT', 'IDENTITY_ISSUER', 'REVIEW_EXECUTION#*']
+      - Effect: Allow
+        Action: dynamodb:UpdateItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['REVIEW_EXECUTION#*']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: [!GetAtt irActionsTable.Arn, !GetAtt irAccountRolesTable.Arn]
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['OUTCOME#*', 'OUTCOME_EVENT#*', 'EFFECT#*']
       # Same cross-account assume-role shape as responder -- role_arn comes
       # from the stored irActionsTable row, not resolved fresh.
       - Effect: Allow
@@ -689,6 +822,7 @@ functions:
         Resource: "*"
     events:
       - sqs:
+          functionResponseType: ReportBatchItemFailures
           arn:
             Fn::GetAtt: [IrRollbackQueue, Arn]
           batchSize: 10
@@ -708,6 +842,10 @@ functions:
       SERVICE_NAME: "OPENCDR-API"
       LAMBDA_NAME: "${self:service}-${self:provider.stage}-api"
       OPENCDR_SECURITY_PROFILE: "${param:securityProfile}"
+      OPENCDR_ARCHIVE_ENABLED: "${param:archiveEnabled}"
+      OPENCDR_XRAY_ENABLED: "${param:xrayEnabled}"
+      OPENCDR_MANAGEMENT_MONTHLY_QUOTA: "${param:managementMonthlyRequestQuota}"
+      OPENCDR_LEGACY_API_ENABLED: "${param:legacyApiEnabled}"
       IR_ACTIONS_TABLE_NAME: "${self:service}-${self:provider.stage}-ir-actions-table"
       IR_ROLLBACK_QUEUE_URL:
         Ref: IrRollbackQueue
@@ -1121,7 +1259,581 @@ functions:
               type: sqs
 
 
+  managementDelivery:
+    handler: src.handlers.api.lambda_handler
+    timeout: 25
+    environment:
+      OPENCDR_MANAGEMENT_ACCESS: delivery
+    iamRoleStatements:
+      - Effect: Allow
+        Action: [s3:GetObject]
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:DescribeTable]
+        Resource: !GetAtt DetectionFeedTable.Arn
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt DetectionFeedTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['consumer#*', 'handoff#*', 'detections']
+      - Effect: Allow
+        Action: dynamodb:ConditionCheckItem
+        Resource: !GetAtt DetectionFeedTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['detections']
+      - Effect: Allow
+        Action: dynamodb:GetItem
+        Resource: !GetAtt detectionRules.Arn
+    events:
+      - http:
+          path: management/delivery/{proxy+}
+          method: any
+          authorizer: aws_iam
+
+  managementIntegration:
+    handler: src.handlers.api.lambda_handler
+    environment: {OPENCDR_MANAGEMENT_ACCESS: integration}
+    iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['CASE', 'AUDIT#*', 'REQUEST#*', 'EFFECT#*']
+    events:
+      - http: {path: 'management/integration/{proxy+}', method: any, authorizer: aws_iam}
+
+  managementTriage:
+    handler: src.handlers.api.lambda_handler
+    timeout: 25
+    environment:
+      INGESTION_QUEUE_URL: !Ref IngestionQueue
+      SERVICE_NAME: "OPENCDR-API"
+      LAMBDA_NAME: "${self:service}-${self:provider.stage}-api"
+      OPENCDR_SECURITY_PROFILE: "${param:securityProfile}"
+      OPENCDR_ARCHIVE_ENABLED: "${param:archiveEnabled}"
+      OPENCDR_XRAY_ENABLED: "${param:xrayEnabled}"
+      OPENCDR_MANAGEMENT_MONTHLY_QUOTA: "${param:managementMonthlyRequestQuota}"
+      OPENCDR_LEGACY_API_ENABLED: "${param:legacyApiEnabled}"
+      IR_ACTIONS_TABLE_NAME: "${self:service}-${self:provider.stage}-ir-actions-table"
+      IR_ROLLBACK_QUEUE_URL:
+        Ref: IrRollbackQueue
+      OPENCDR_MANAGEMENT_ACCESS: triage
+    iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${LibraryBucket.Arn}/library/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['CASE', 'EXTENSION#*', 'AUDIT#*', 'REQUEST#*', 'LINK#*']
+      - Effect: Allow
+        Action: dynamodb:DeleteItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['LINK#*']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: dynamodb:DescribeTable
+        Resource: !GetAtt DetectionFeedTable.Arn
+      - Effect: Allow
+        Action: [s3:GetObject]
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:Scan, dynamodb:BatchGetItem]
+        Resource:
+          - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${self:service}-${self:provider.stage}-*'
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt DetectionFeedTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['handling#*', 'handling-request#*', 'identity#*', 'detections']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+    events:
+      - http:
+          path: management/triage/{proxy+}
+          method: any
+          authorizer: aws_iam
+
+  managementObserver:
+    handler: src.handlers.api.lambda_handler
+    timeout: 25
+    environment:
+      INGESTION_QUEUE_URL: !Ref IngestionQueue
+      SERVICE_NAME: "OPENCDR-API"
+      LAMBDA_NAME: "${self:service}-${self:provider.stage}-api"
+      OPENCDR_SECURITY_PROFILE: "${param:securityProfile}"
+      OPENCDR_ARCHIVE_ENABLED: "${param:archiveEnabled}"
+      OPENCDR_XRAY_ENABLED: "${param:xrayEnabled}"
+      OPENCDR_MANAGEMENT_MONTHLY_QUOTA: "${param:managementMonthlyRequestQuota}"
+      OPENCDR_LEGACY_API_ENABLED: "${param:legacyApiEnabled}"
+      IR_ACTIONS_TABLE_NAME: "${self:service}-${self:provider.stage}-ir-actions-table"
+      IR_ROLLBACK_QUEUE_URL:
+        Ref: IrRollbackQueue
+      OPENCDR_MANAGEMENT_ACCESS: observer
+    iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: dynamodb:Scan
+        Resource: [!GetAtt globalSettingsTable.Arn, !GetAtt IngestionTable.Arn]
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${LibraryBucket.Arn}/library/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: dynamodb:DescribeTable
+        Resource: !GetAtt DetectionFeedTable.Arn
+      - Effect: Allow
+        Action: [s3:GetObject]
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:Scan, dynamodb:BatchGetItem]
+        Resource:
+          - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${self:service}-${self:provider.stage}-*'
+    events:
+      - http:
+          path: management/observer/{proxy+}
+          method: get
+          authorizer: aws_iam
+      - http:
+          path: management/observer/delegated
+          method: post
+          authorizer: aws_iam
+
+  managementOperator:
+    handler: src.handlers.api.lambda_handler
+    timeout: 25
+    environment:
+      INGESTION_QUEUE_URL: !Ref IngestionQueue
+      SERVICE_NAME: "OPENCDR-API"
+      LAMBDA_NAME: "${self:service}-${self:provider.stage}-api"
+      OPENCDR_SECURITY_PROFILE: "${param:securityProfile}"
+      OPENCDR_ARCHIVE_ENABLED: "${param:archiveEnabled}"
+      OPENCDR_XRAY_ENABLED: "${param:xrayEnabled}"
+      OPENCDR_MANAGEMENT_MONTHLY_QUOTA: "${param:managementMonthlyRequestQuota}"
+      OPENCDR_LEGACY_API_ENABLED: "${param:legacyApiEnabled}"
+      IR_ACTIONS_TABLE_NAME: "${self:service}-${self:provider.stage}-ir-actions-table"
+      IR_ROLLBACK_QUEUE_URL:
+        Ref: IrRollbackQueue
+      OPENCDR_MANAGEMENT_ACCESS: operator
+    iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: dynamodb:ConditionCheckItem
+        Resource: [!GetAtt detectionRules.Arn, !GetAtt detectionLists.Arn, !GetAtt globalSettingsTable.Arn, !GetAtt irAccountRolesTable.Arn, !GetAtt IngestionTable.Arn]
+      - Effect: Allow
+        Action: dynamodb:Scan
+        Resource: [!GetAtt globalSettingsTable.Arn, !GetAtt IngestionTable.Arn]
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['REVIEW#*', 'REVIEW_INDEX#*', 'REVIEW_REQUEST#*', 'REVIEW_AUDIT#*', 'REVIEW_EXECUTION#*', 'ROUTING#*', 'ROUTING_ACTIVATION#*', 'ROUTING_DELIVERY#*', 'ROUTING_OUTCOME#*']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${LibraryBucket.Arn}/library/*'
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt LibraryTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['ITEM', 'IDENTITY#*', 'VERSION#*', 'AUDIT#*', 'REQUEST#*', 'RELEASE', 'TEST#*', 'COMPILE#*', 'MAPPING#*']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${LibraryBucket.Arn}/library/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['CASE', 'EXTENSION#*', 'AUDIT#*', 'REQUEST#*', 'LINK#*']
+      - Effect: Allow
+        Action: dynamodb:DeleteItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['LINK#*']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: dynamodb:DescribeTable
+        Resource: !GetAtt DetectionFeedTable.Arn
+      - Effect: Allow
+        Action: [s3:GetObject]
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:Scan, dynamodb:BatchGetItem]
+        Resource:
+          - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${self:service}-${self:provider.stage}-*'
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:BatchWriteItem]
+        Resource:
+          - !GetAtt detectionRules.Arn
+          - !GetAtt detectionLists.Arn
+          - !GetAtt globalSettingsTable.Arn
+          - !GetAtt IngestionTable.Arn
+      - Effect: Allow
+        Action: [ssm:PutParameter, ssm:GetParameter, ssm:DeleteParameter, ssm:DeleteParameters]
+        Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/opencdr-${self:provider.stage}/settings/*'
+      - Effect: Allow
+        Action: sqs:SendMessage
+        Resource: !GetAtt IngestionQueue.Arn
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt DetectionFeedTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['handling#*', 'handling-request#*', 'identity#*', 'detections']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+    events:
+      - http:
+          path: management/operator/{proxy+}
+          method: any
+          authorizer: aws_iam
+
+  managementResponder:
+    handler: src.handlers.api.lambda_handler
+    timeout: 25
+    environment:
+      INGESTION_QUEUE_URL: !Ref IngestionQueue
+      SERVICE_NAME: "OPENCDR-API"
+      LAMBDA_NAME: "${self:service}-${self:provider.stage}-api"
+      OPENCDR_SECURITY_PROFILE: "${param:securityProfile}"
+      OPENCDR_ARCHIVE_ENABLED: "${param:archiveEnabled}"
+      OPENCDR_XRAY_ENABLED: "${param:xrayEnabled}"
+      OPENCDR_MANAGEMENT_MONTHLY_QUOTA: "${param:managementMonthlyRequestQuota}"
+      OPENCDR_LEGACY_API_ENABLED: "${param:legacyApiEnabled}"
+      IR_ACTIONS_TABLE_NAME: "${self:service}-${self:provider.stage}-ir-actions-table"
+      IR_ROLLBACK_QUEUE_URL:
+        Ref: IrRollbackQueue
+      OPENCDR_MANAGEMENT_ACCESS: responder
+    iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: dynamodb:ConditionCheckItem
+        Resource: !GetAtt irActionsTable.Arn
+      - Effect: Allow
+        Action: dynamodb:ConditionCheckItem
+        Resource: [!GetAtt detectionRules.Arn, !GetAtt detectionLists.Arn, !GetAtt globalSettingsTable.Arn, !GetAtt irAccountRolesTable.Arn, !GetAtt IngestionTable.Arn]
+      - Effect: Allow
+        Action: dynamodb:Scan
+        Resource: [!GetAtt globalSettingsTable.Arn, !GetAtt IngestionTable.Arn]
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['REVIEW#*', 'REVIEW_INDEX#*', 'REVIEW_REQUEST#*', 'REVIEW_AUDIT#*', 'REVIEW_EXECUTION#*', 'ROUTING#*', 'ROUTING_ACTIVATION#*', 'ROUTING_DELIVERY#*', 'ROUTING_OUTCOME#*']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${LibraryBucket.Arn}/library/*'
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt LibraryTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['ITEM', 'IDENTITY#*', 'VERSION#*', 'AUDIT#*', 'REQUEST#*', 'RELEASE', 'TEST#*', 'COMPILE#*', 'MAPPING#*']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${LibraryBucket.Arn}/library/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['CASE', 'PROVIDER_REQUEST#*', 'EXTENSION#*', 'AUDIT#*', 'REQUEST#*', 'LINK#*']
+      - Effect: Allow
+        Action: dynamodb:DeleteItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['LINK#*']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: dynamodb:DescribeTable
+        Resource: !GetAtt DetectionFeedTable.Arn
+      - Effect: Allow
+        Action: [s3:GetObject]
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:Scan, dynamodb:BatchGetItem]
+        Resource:
+          - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${self:service}-${self:provider.stage}-*'
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:BatchWriteItem]
+        Resource:
+          - !GetAtt detectionRules.Arn
+          - !GetAtt detectionLists.Arn
+          - !GetAtt globalSettingsTable.Arn
+          - !GetAtt IngestionTable.Arn
+      - Effect: Allow
+        Action: [ssm:PutParameter, ssm:GetParameter, ssm:DeleteParameter, ssm:DeleteParameters]
+        Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/opencdr-${self:provider.stage}/settings/*'
+      - Effect: Allow
+        Action: sqs:SendMessage
+        Resource: !GetAtt IngestionQueue.Arn
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+        Resource: !GetAtt irActionsTable.Arn
+      - Effect: Allow
+        Action: sqs:SendMessage
+        Resource: !GetAtt IrRollbackQueue.Arn
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt DetectionFeedTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['handling#*', 'handling-request#*', 'identity#*', 'detections']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+    events:
+      - http:
+          path: management/responder/{proxy+}
+          method: any
+          authorizer: aws_iam
+
+  managementAdministrator:
+    handler: src.handlers.api.lambda_handler
+    timeout: 25
+    environment:
+      INGESTION_QUEUE_URL: !Ref IngestionQueue
+      SERVICE_NAME: "OPENCDR-API"
+      LAMBDA_NAME: "${self:service}-${self:provider.stage}-api"
+      OPENCDR_SECURITY_PROFILE: "${param:securityProfile}"
+      OPENCDR_ARCHIVE_ENABLED: "${param:archiveEnabled}"
+      OPENCDR_XRAY_ENABLED: "${param:xrayEnabled}"
+      OPENCDR_MANAGEMENT_MONTHLY_QUOTA: "${param:managementMonthlyRequestQuota}"
+      OPENCDR_LEGACY_API_ENABLED: "${param:legacyApiEnabled}"
+      IR_ACTIONS_TABLE_NAME: "${self:service}-${self:provider.stage}-ir-actions-table"
+      IR_ROLLBACK_QUEUE_URL:
+        Ref: IrRollbackQueue
+      OPENCDR_MANAGEMENT_ACCESS: administrator
+    iamRoleStatements:
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['OWNERSHIP']
+      - Effect: Allow
+        Action: dynamodb:ConditionCheckItem
+        Resource: !GetAtt irActionsTable.Arn
+      - Effect: Allow
+        Action: dynamodb:ConditionCheckItem
+        Resource: [!GetAtt detectionRules.Arn, !GetAtt detectionLists.Arn, !GetAtt globalSettingsTable.Arn, !GetAtt irAccountRolesTable.Arn, !GetAtt IngestionTable.Arn]
+      - Effect: Allow
+        Action: dynamodb:Scan
+        Resource: [!GetAtt globalSettingsTable.Arn, !GetAtt IngestionTable.Arn]
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['REVIEW#*', 'REVIEW_INDEX#*', 'REVIEW_REQUEST#*', 'REVIEW_AUDIT#*', 'REVIEW_POLICY', 'REVIEW_POLICY_VERSION#*', 'REVIEW_GRANT#*', 'REVIEW_GRANT_REQUEST#*', 'REVIEW_GRANT_AUDIT#*', 'REVIEW_EXECUTION#*', 'DETECTION_PACKAGE_SETUP#*', 'ROUTING#*', 'ROUTING_ACTIVATION#*', 'ROUTING_DELIVERY#*', 'ROUTING_OUTCOME#*']
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt LibraryTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${LibraryBucket.Arn}/library/*'
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt LibraryTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['ITEM', 'IDENTITY#*', 'VERSION#*', 'AUDIT#*', 'REQUEST#*', 'RELEASE', 'TEST#*', 'COMPILE#*', 'MAPPING#*']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${LibraryBucket.Arn}/library/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt CaseTable.Arn
+      - Effect: Allow
+        Action: s3:GetObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: dynamodb:PutItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['CASE', 'PROVIDER_REQUEST#*', 'EXTENSION#*', 'AUDIT#*', 'REQUEST#*', 'LINK#*', 'INTEGRATION', 'INTEGRATION_AUDIT#*', 'INTEGRATION_REQUEST#*', 'IDENTITY_ISSUER', 'IDENTITY_SUBJECT', 'IDENTITY_TRANSPORT', 'IDENTITY_AUDIT#*', 'IDENTITY_REQUEST#*']
+      - Effect: Allow
+        Action: dynamodb:UpdateItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringEquals:
+            dynamodb:LeadingKeys: ['IDENTITY_AUTHORITY']
+      - Effect: Allow
+        Action: dynamodb:DeleteItem
+        Resource: !GetAtt CaseTable.Arn
+        Condition:
+          ForAllValues:StringLike:
+            dynamodb:LeadingKeys: ['LINK#*']
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${CaseBucket.Arn}/cases/*'
+      - Effect: Allow
+        Action: [s3:GetObject]
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:Scan, dynamodb:BatchGetItem]
+        Resource:
+          - !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${self:service}-${self:provider.stage}-*'
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:BatchWriteItem]
+        Resource:
+          - !GetAtt detectionRules.Arn
+          - !GetAtt detectionLists.Arn
+          - !GetAtt globalSettingsTable.Arn
+          - !GetAtt IngestionTable.Arn
+      - Effect: Allow
+        Action: [ssm:PutParameter, ssm:GetParameter, ssm:DeleteParameter, ssm:DeleteParameters]
+        Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/opencdr-${self:provider.stage}/settings/*'
+      - Effect: Allow
+        Action: sqs:SendMessage
+        Resource: !GetAtt IngestionQueue.Arn
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+        Resource: !GetAtt irActionsTable.Arn
+      - Effect: Allow
+        Action: sqs:SendMessage
+        Resource: !GetAtt IrRollbackQueue.Arn
+      - Effect: Allow
+        Action: [dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+        Resource: !GetAtt irAccountRolesTable.Arn
+      - Effect: Allow
+        Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Query, dynamodb:DescribeTable, dynamodb:ConditionCheckItem]
+        Resource: !GetAtt DetectionFeedTable.Arn
+      - Effect: Allow
+        Action: [dynamodb:ConditionCheckItem, dynamodb:DescribeTable]
+        Resource: !GetAtt SignalsTableV2.Arn
+      - Effect: Allow
+        Action: s3:PutObject
+        Resource: !Sub '${IngestionBucket.Arn}/detection-feed/*'
+
+    events:
+      - http:
+          path: management/administrator/{proxy+}
+          method: any
+          authorizer: aws_iam
+
+
 resources:
+  # Serverless eventBridge.enabled is boolean. Extend the generated CloudTrail
+  # rule in place to receive selected read-only management events as well.
+  extensions: ${file(./scripts/eventbridge-extensions.cjs)}
   Conditions:
     HardenedProfile: !Equals ["${param:securityProfile}", "hardened"]
     HasCustomParsers: !Not [!Equals ["${param:customParserArns}", ""]]
@@ -1143,6 +1855,83 @@ resources:
         - ""
 
   Resources:
+    LibraryTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        DeletionProtectionEnabled: ${self:custom.securityProfile.dynamodbDeletionProtection}
+        TableName: ${self:service}-${self:provider.stage}-library
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions: [{AttributeName: pk, AttributeType: S}, {AttributeName: sk, AttributeType: S}]
+        KeySchema: [{AttributeName: pk, KeyType: HASH}, {AttributeName: sk, KeyType: RANGE}]
+        PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+        SSESpecification: {SSEEnabled: true}
+    LibraryBucket:
+      Type: AWS::S3::Bucket
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        VersioningConfiguration: {Status: Enabled}
+        OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          IgnorePublicAcls: true
+          BlockPublicPolicy: true
+          RestrictPublicBuckets: true
+        BucketEncryption:
+          ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]
+    LibraryBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref LibraryBucket
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Deny
+              Principal: '*'
+              Action: 's3:*'
+              Resource: [!GetAtt LibraryBucket.Arn, !Sub '${LibraryBucket.Arn}/*']
+              Condition: {Bool: {'aws:SecureTransport': false}}
+
+    CaseTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        DeletionProtectionEnabled: ${self:custom.securityProfile.dynamodbDeletionProtection}
+        TableName: ${self:service}-${self:provider.stage}-cases
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions: [{AttributeName: pk, AttributeType: S}, {AttributeName: sk, AttributeType: S}]
+        KeySchema: [{AttributeName: pk, KeyType: HASH}, {AttributeName: sk, KeyType: RANGE}]
+        PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+        SSESpecification: {SSEEnabled: true}
+    CaseBucket:
+      Type: AWS::S3::Bucket
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        VersioningConfiguration: {Status: Enabled}
+        OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          IgnorePublicAcls: true
+          BlockPublicPolicy: true
+          RestrictPublicBuckets: true
+        BucketEncryption:
+          ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]
+    CaseBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref CaseBucket
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Deny
+              Principal: '*'
+              Action: 's3:*'
+              Resource: [!GetAtt CaseBucket.Arn, !Sub '${CaseBucket.Arn}/*']
+              Condition: {Bool: {'aws:SecureTransport': false}}
 
     IngestionTable:
       Type: AWS::DynamoDB::Table
@@ -1249,6 +2038,27 @@ resources:
               Version: '2012-10-17'
               Statement:
                 - Effect: Allow
+                  Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
+                  Resource: !GetAtt CaseTable.Arn
+                  Condition:
+                    ForAllValues:StringLike:
+                      dynamodb:LeadingKeys: ['REVIEW#*', 'REVIEW_POLICY', 'REVIEW_GRANT#*', 'IDENTITY_AUTHORITY', 'IDENTITY_SUBJECT', 'IDENTITY_ISSUER', 'REVIEW_EXECUTION#*', 'REPLAY_EFFECT#*']
+                - Effect: Allow
+                  Action: dynamodb:UpdateItem
+                  Resource: !GetAtt CaseTable.Arn
+                  Condition:
+                    ForAllValues:StringLike:
+                      dynamodb:LeadingKeys: ['REVIEW_EXECUTION#*']
+                - Effect: Allow
+                  Action: dynamodb:PutItem
+                  Resource: !GetAtt CaseTable.Arn
+                  Condition:
+                    ForAllValues:StringLike:
+                      dynamodb:LeadingKeys: ['REPLAY_EFFECT#*']
+                - Effect: Allow
+                  Action: dynamodb:ConditionCheckItem
+                  Resource: !GetAtt IngestionTable.Arn
+                - Effect: Allow
                   Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]
                   Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${self:service}-${self:provider.stage}-s3Ingestion:*'
                 - Effect: Allow
@@ -1282,7 +2092,7 @@ resources:
       Condition: HasCustomParsers
       Properties:
         PolicyName: custom-parser-invoke
-        Roles: [!Ref IngestionWorkerRole, !Ref ApiIamRoleLambdaExecution]
+        Roles: [!Ref IngestionWorkerRole, !Ref ApiIamRoleLambdaExecution, !Ref ManagementOperatorIamRoleLambdaExecution, !Ref ManagementResponderIamRoleLambdaExecution, !Ref ManagementAdministratorIamRoleLambdaExecution]
         PolicyDocument:
           Version: '2012-10-17'
           Statement:
@@ -1440,6 +2250,34 @@ resources:
     # SignalsTableV2/LogsTableV2 rather than renamed post-cleanup --
     # renaming a CFN logical ID forces the exact same delete-and-recreate
     # this whole design was built to avoid.
+    DetectionFeedTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: ${self:custom.securityProfile.deletionPolicy}
+      UpdateReplacePolicy: ${self:custom.securityProfile.updateReplacePolicy}
+      Properties:
+        DeletionProtectionEnabled: ${self:custom.securityProfile.dynamodbDeletionProtection}
+        TableName: ${self:service}-${self:provider.stage}-detection-feed
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - {AttributeName: pk, AttributeType: S}
+          - {AttributeName: sequence, AttributeType: N}
+          - {AttributeName: day, AttributeType: S}
+          - {AttributeName: order, AttributeType: S}
+        KeySchema:
+          - {AttributeName: pk, KeyType: HASH}
+          - {AttributeName: sequence, KeyType: RANGE}
+        GlobalSecondaryIndexes:
+          - IndexName: by-day
+            KeySchema: [{AttributeName: day, KeyType: HASH}, {AttributeName: order, KeyType: RANGE}]
+            Projection:
+              ProjectionType: INCLUDE
+              NonKeyAttributes: [agent_id, account_id, region, stage, detection_id, kind, committed_at, revision, summary, expires_at]
+        TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+        PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+        Tags:
+          - {Key: Project, Value: opencdr}
+          - {Key: Stage, Value: '${self:provider.stage}'}
+
     SignalsTableV2:
       Type: AWS::DynamoDB::Table
       DeletionPolicy: ${self:custom.securityProfile.deletionPolicy}
@@ -2180,13 +3018,13 @@ resources:
                 - Sid: S3AccountPublicAccessBlock
                   Effect: Allow
                   Action:
-                    - s3control:PutPublicAccessBlock
+                    - s3:PutAccountPublicAccessBlock
                     # GetPublicAccessBlock: block_s3_public_access captures
                     # prior state before mutating (rollback_state).
                     # DeletePublicAccessBlock: restore_s3_account_public_
                     # access_block's undo, when no PAB existed before.
-                    - s3control:GetPublicAccessBlock
-                    - s3control:DeletePublicAccessBlock
+                    - s3:GetAccountPublicAccessBlock
+                    # The delete API uses PutAccountPublicAccessBlock permission.
                   Resource: "*"
                 - Sid: S3BucketContainment
                   Effect: Allow
@@ -2203,9 +3041,9 @@ resources:
                     # DeletePublicAccessBlock: restore_s3_bucket_public_
                     # access_block_and_acl's undo, when no PAB existed
                     # before.
-                    - s3:GetPublicAccessBlock
+                    - s3:GetBucketPublicAccessBlock
                     - s3:GetBucketAcl
-                    - s3:DeletePublicAccessBlock
+                    # The delete API uses PutBucketPublicAccessBlock above.
                     # quarantine_s3_bucket captures the prior bucket policy
                     # before overwriting it (rollback_state for
                     # restore_s3_bucket_quarantine) -- Put/DeleteBucketPolicy
@@ -2409,10 +3247,11 @@ resources:
       Properties:
         QueueName: ${self:service}-${self:provider.stage}-signals-write-queue
         SqsManagedSseEnabled: true
+        VisibilityTimeout: 150
         RedrivePolicy:
           deadLetterTargetArn:
             Fn::GetAtt: [SignalsWriteQueueDLQ, Arn]
-          maxReceiveCount: 3
+          maxReceiveCount: 5
         Tags:
           - Key: Project
             Value: opencdr
@@ -3168,6 +4007,14 @@ resources:
               aws:PrincipalArn: !Sub "arn:aws:iam::*:role/${self:service}-${self:provider.stage}-account-forwarder-role"
 
   Outputs:
+    LibraryTableName:
+      Value: !Ref LibraryTable
+    LibraryBucketName:
+      Value: !Ref LibraryBucket
+    CaseTableName:
+      Value: !Ref CaseTable
+    CaseEvidenceBucketName:
+      Value: !Ref CaseBucket
     CoreProduct:
       Description: "Stable product identity for fleet discovery"
       Value: "OpenCDR Core"

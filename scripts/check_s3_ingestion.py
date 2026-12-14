@@ -7,11 +7,18 @@ activate integrations or alter detection rules. Use a dedicated staging binding.
 
 import argparse
 import json
+import os
 import sys
 import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+
+if not os.getenv("OPENCDR_DEPLOY_WRAPPED"):
+    print(
+        "DEPRECATED: use 'opencdr-deploy --deployment NAME ingestion canary ...'.",
+        file=sys.stderr,
+    )
 
 import boto3
 import opencdr

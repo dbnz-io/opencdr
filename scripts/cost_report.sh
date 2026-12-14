@@ -28,6 +28,10 @@
 
 set -euo pipefail
 
+if [[ -z "${OPENCDR_DEPLOY_WRAPPED:-}" ]]; then
+  echo "DEPRECATED: use 'opencdr-deploy --deployment NAME cost ...'." >&2
+fi
+
 STAGE="dev"
 REGION="us-east-1"
 GRANULARITY="DAILY"

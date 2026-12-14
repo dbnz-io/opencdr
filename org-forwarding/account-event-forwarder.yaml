@@ -50,26 +50,63 @@ Resources:
       Name: !Sub "${ServiceName}-${Stage}-account-forwarder"
       Description: !Sub "Forwards this account's CloudTrail/GuardDuty events to ${CentralEventBusArn}"
       EventBusName: default
-      State: ENABLED
+      State: ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS
       EventPattern:
-        source:
-          - "aws.guardduty"
-          - "aws.signin"
-          - "aws.iam"
-          - "aws.sts"
-          - "aws.lambda"
-          - "aws.ec2"
-          - "aws.cloudtrail"
-          - "aws.config"
-          - "aws.securityhub"
-          - "aws.secretsmanager"
-          - "aws.ssm"
-          - "aws.s3"
-          - "aws.rds"
-        detail-type:
-          - "GuardDuty Finding"
-          - "AWS API Call via CloudTrail"
-          - "AWS Console Sign In via CloudTrail"
+        $or:
+          - source: ["aws.guardduty"]
+            detail-type: ["GuardDuty Finding"]
+          - source: ["aws.signin"]
+            detail-type: ["AWS Console Sign In via CloudTrail"]
+          - detail-type: ["AWS API Call via CloudTrail"]
+            source: [
+              "aws.signin", "aws.iam", "aws.sts", "aws.lambda", "aws.ec2",
+              "aws.cloudtrail", "aws.config", "aws.securityhub", "aws.secretsmanager",
+              "aws.ssm", "aws.s3", "aws.rds", "aws.guardduty", "aws.dynamodb"
+            ]
+            detail:
+              userIdentity:
+                type: ["Root"]
+          - detail-type: ["AWS API Call via CloudTrail"]
+            source: [
+              "aws.signin", "aws.iam", "aws.sts", "aws.lambda", "aws.ec2",
+              "aws.cloudtrail", "aws.config", "aws.securityhub", "aws.secretsmanager",
+              "aws.ssm", "aws.s3", "aws.rds"
+            ]
+            detail:
+              $or:
+                - readOnly: [false, {exists: false}]
+                - eventCategory: ["Data", "NetworkActivity"]
+          - detail-type: ["AWS API Call via CloudTrail"]
+            source: ["aws.guardduty"]
+            detail:
+              eventSource: ["guardduty.amazonaws.com"]
+              eventName:
+                - "DeleteDetector"
+                - "DisassociateFromMasterAccount"
+                - "DisassociateMembers"
+                - "UpdateDetector"
+                - "DisassociateFromAdministratorAccount"
+          - detail-type: ["AWS API Call via CloudTrail"]
+            source: ["aws.dynamodb"]
+            detail:
+              eventSource: ["dynamodb.amazonaws.com"]
+              eventName: ["ExportTableToPointInTime"]
+          - detail-type: ["AWS API Call via CloudTrail"]
+            source: ["aws.dynamodb"]
+            detail:
+              eventSource: ["dynamodb.amazonaws.com"]
+              eventName: ["Scan"]
+              eventCategory: ["Data"]
+          - detail-type: ["AWS API Call via CloudTrail"]
+            source: ["aws.secretsmanager"]
+            detail:
+              eventSource: ["secretsmanager.amazonaws.com"]
+              eventName: ["GetSecretValue", "BatchGetSecretValue"]
+          - detail-type: ["AWS API Call via CloudTrail"]
+            source: ["aws.ssm"]
+            detail:
+              eventSource: ["ssm.amazonaws.com"]
+              eventName: ["GetParameter", "GetParameters", "GetParametersByPath"]
       Targets:
         - Id: CentralSecurityAccountBus
           Arn: !Ref CentralEventBusArn

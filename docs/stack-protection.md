@@ -16,10 +16,6 @@ console's delete button) from working at all until protection is
 explicitly turned off first — a deliberate two-step process instead of one
 irreversible action.
 
-**If you're using this repo's CI** (`.github/workflows/ci.yml`'s `deploy`
-job): already enabled automatically, as the last step of every successful
-deploy to `dev`. Nothing to do.
-
 **If you're deploying manually or from your own pipeline**, run this once
 after your first deploy (and it's safe to re-run — idempotent):
 
@@ -46,20 +42,13 @@ what the template says it should be — catching a manual console change
 otherwise go unnoticed until it causes a confusing incident or a failed
 future deploy.
 
-**If you're using this repo's CI**: `.github/workflows/drift-check.yml`
-runs this weekly (and on manual dispatch) against the `dev` stack, using
-the same OIDC deploy role from [`ci-bootstrap/`](../ci-bootstrap/README.md).
-It's purely observational — reports drifted resources and fails the
-workflow run (visible via GitHub's own failure notifications for scheduled
-workflows) but takes no corrective action itself.
-
 API Gateway removes the explicitly empty `ResponseTemplates` object from
 Serverless-generated CORS `OPTIONS` methods after creation. CloudFormation reports
 that service-side normalization as drift even immediately after a successful
-deployment. The workflow passes the result through
+deployment. You can pass the result through
 `scripts/filter_stack_drift.py`, which ignores only that exact tested property
 removal on generated `*Options` methods. Any other difference on the same method,
-or any other resource drift, still fails the workflow.
+or any other resource drift, still requires review.
 
 Production drift monitoring belongs in the separate production-promotion
 repository because that repository owns the production account role, stage, region,

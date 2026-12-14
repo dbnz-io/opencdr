@@ -5,7 +5,6 @@ from copy import deepcopy
 from unittest.mock import MagicMock
 
 import pytest
-from boto3.dynamodb.types import TypeSerializer
 from botocore.exceptions import ClientError
 
 from src.handlers import alerter, api, notifier, processor, publisher, responder
@@ -106,11 +105,8 @@ def test_float_raw_event_survives_processor_alert_write(monkeypatch):
     aws = AwsHandler(logger=MagicMock())
     aws.sqs_send = MagicMock()
     aws.put_outbox_record = MagicMock()
-    table = MagicMock()
-    # Exercise the real high-level storage boundary with boto3's serializer.
-    table.put_item.side_effect = lambda **kw: TypeSerializer().serialize(kw["Item"])
-    aws._ddb_resource = MagicMock()
-    aws._ddb_resource.Table.return_value = table
+    # Exercise the real transaction serialization, replacing only AWS transport.
+    aws._ddb = MagicMock()
     monkeypatch.setattr(processor, "AwsHandler", lambda **kw: aws)
     monkeypatch.setattr(processor, "Logger", MagicMock())
     monkeypatch.setattr(processor, "get_rules", lambda *a: [make_signal_rule()])
@@ -119,9 +115,12 @@ def test_float_raw_event_survives_processor_alert_write(monkeypatch):
     monkeypatch.setattr(processor, "OUTBOX_TABLE_NAME", "outbox")
     result = processor.lambda_handler(make_cloudtrail_event(severity=8.5), None)
     assert result["stored"] == 1
-    aws.put_outbox_record.assert_called_once()
-    stored = table.put_item.call_args.kwargs["Item"]
-    assert str(stored["raw_event"]["detail"]["severity"]) == "8.5"
+    aws.put_outbox_record.assert_not_called()
+    aws._ddb.transact_write_items.assert_called_once()
+    transaction = aws._ddb.transact_write_items.call_args.kwargs["TransactItems"]
+    assert len(transaction) == 2
+    stored = transaction[0]["Put"]["Item"]
+    assert stored["raw_event"]["M"]["detail"]["M"]["severity"] == {"N": "8.5"}
 
 
 def test_correlation_transaction_failure_retries_whole_delivery(monkeypatch):

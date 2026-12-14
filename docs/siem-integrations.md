@@ -14,7 +14,7 @@ OpenCDR alerts can be shipped to a SIEM using either the built-in custom webhook
 Datadog's [Logs HTTP API](https://docs.datadoghq.com/api/latest/logs/) accepts JSON directly. No extra infrastructure needed.
 
 ```bash
-python3 scripts/opencdr.py settings set \
+opencdr-deploy --deployment <name> manage settings set \
   --webhook-url https://http-intake.logs.datadoghq.com/api/v2/logs \
   --webhook-name datadog \
   --webhook-header "DD-API-KEY=<your-datadog-api-key>" \
@@ -91,7 +91,7 @@ def handler(event, context):
 If your Splunk instance has HEC reachable over HTTPS and you handle the payload wrapper externally (e.g. a Splunk-managed endpoint), you can use the webhook channel directly:
 
 ```bash
-python3 scripts/opencdr.py settings set \
+opencdr-deploy --deployment <name> manage settings set \
   --webhook-url https://<splunk-host>:8088/services/collector/event \
   --webhook-name splunk \
   --webhook-header "Authorization=Splunk <hec-token>"

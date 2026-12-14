@@ -1,0 +1,3315 @@
+{
+  "schema": "opencdr.detection-packages/v1",
+  "catalog": {
+    "repository": "https://github.com/dbnz-io/opencdr-detection-rules",
+    "release_id": "aws-core-packages-2026-12-14",
+    "metadata_commit": "0f79bdf309cefd66e7a79edcef59a192e817e71c",
+    "source_commit": "6acc11f89a71aff5e06cc546b002b55cf6fca35c",
+    "release_index_sha256": "b3c4aea362de46e715fb61d81442f07e4b3f6e8058c19ee30d4e6213b332c83e",
+    "quality_review_sha256": "3b6508731b9595d97814d02c987385bc2d83bd589cd8d8b8e31b6943493a8205",
+    "minimum_rule_contract": "3.2.0"
+  },
+  "profiles": [
+    {
+      "id": "aws-essential",
+      "title": "Essential",
+      "version": "2.0.0",
+      "rule_ids": [
+        "003_root_console_login",
+        "004_root_access_key_created",
+        "009_admin_policy_attached",
+        "012_cloudtrail_tampered",
+        "013_guardduty_tampered",
+        "014_config_recorder_stopped",
+        "015_security_hub_disabled",
+        "024_guardduty_iam_credential_compromise",
+        "025_guardduty_ec2_backdoor_malware",
+        "026_guardduty_s3_exposure_exfiltration",
+        "027_guardduty_attack_sequence"
+      ],
+      "rule_count": 11,
+      "program_pins": [
+        {
+          "kind": "profile",
+          "id": "aws-essential",
+          "version": "2.0.0",
+          "manifest_sha256": "fa76ce3303825a9a7109db03a8f9f657f2c94a3bb1c7ac1f78ce3627f99b5fab"
+        },
+        {
+          "kind": "set",
+          "id": "aws-guardduty-curated",
+          "version": "2.0.0",
+          "manifest_sha256": "38d5802d8b13860637e97857a3d9a8aa745690d7a2633b112525b98e3d3d52a5"
+        },
+        {
+          "kind": "set",
+          "id": "aws-root-admin",
+          "version": "2.0.0",
+          "manifest_sha256": "f50566141b354ce8b9f9ce7be18c92d43e18f196dd8e693d96c30161275415c8"
+        },
+        {
+          "kind": "set",
+          "id": "aws-security-controls",
+          "version": "2.0.0",
+          "manifest_sha256": "398115f1f48f9f1c5762f736dd8f55100cc19913851cf13af14faddd8f536837"
+        }
+      ],
+      "telemetry_requirements": [
+        {
+          "rule_id": "003_root_console_login",
+          "telemetry": [
+            "cloudtrail-signin-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "004_root_access_key_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "009_admin_policy_attached",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "012_cloudtrail_tampered",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "013_guardduty_tampered",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        },
+        {
+          "rule_id": "014_config_recorder_stopped",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "015_security_hub_disabled",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "024_guardduty_iam_credential_compromise",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "025_guardduty_ec2_backdoor_malware",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "026_guardduty_s3_exposure_exfiltration",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "027_guardduty_attack_sequence",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        }
+      ],
+      "rule_pins": [
+        {
+          "rule_id": "003_root_console_login",
+          "source_sha256": "3a2dd373160dc36d2a87e56190f5325cff2b18cd2c1cc43272e7396d8ce82a12",
+          "source_version": 4,
+          "native_document_sha256": "950f0ad41b59e395da425c516a686c43fdaad72b6db8061e4cdb8b3b032b33f3"
+        },
+        {
+          "rule_id": "004_root_access_key_created",
+          "source_sha256": "a2cc082c5ed4988c061f8080117e7bf29a7769b3bd78679e7635d21dbfa7098a",
+          "source_version": 5,
+          "native_document_sha256": "992e0f947543bd1e34ff42a2cca60f2579b7791481ccb4eff2e17438eb2585ac"
+        },
+        {
+          "rule_id": "009_admin_policy_attached",
+          "source_sha256": "7f929c2059e5407047caca5b4679a6d1184387272544c65a8b96e1c8dc14c051",
+          "source_version": 5,
+          "native_document_sha256": "0e20b4eda889f1bd745f6b78bae7e160be276aaa2f3cdf30c2df98561644dac7"
+        },
+        {
+          "rule_id": "012_cloudtrail_tampered",
+          "source_sha256": "4e2f9763e9076c6855e80f34dff7156a9e55f7d56e4f3c57fc957417c390ea43",
+          "source_version": 5,
+          "native_document_sha256": "907483064acabbb81685e3ca07d83eebafcb1009f7e0e6925e41959d5f280cd1"
+        },
+        {
+          "rule_id": "013_guardduty_tampered",
+          "source_sha256": "d59c11cd691a7d91b366d92c944ea354df72d846ebbb45dc91519fe75ba8fb53",
+          "source_version": 5,
+          "native_document_sha256": "ccf4c39ee2c1c5d226b8c591b61a64afc8b3b0086289dd36a6fabdc95e3c9eac"
+        },
+        {
+          "rule_id": "014_config_recorder_stopped",
+          "source_sha256": "ca6d9749761863fec3d9dcac02e3bf9279493c9faf0ef628636dc007b25e68af",
+          "source_version": 5,
+          "native_document_sha256": "99b55e1f20e1256cc36eecfa2d96a3544a34925f99d9c4f2afca1c3f2a1aa7ac"
+        },
+        {
+          "rule_id": "015_security_hub_disabled",
+          "source_sha256": "e1cb3b72d49dd3f76423ceae16f8f7b1b2b8237dc3ebc2ea6ec89e672d6f9a67",
+          "source_version": 5,
+          "native_document_sha256": "9247e8539258ff6e18c8323f9b1c6d0386f9b94d0fe67522a947dbac7c6cf954"
+        },
+        {
+          "rule_id": "024_guardduty_iam_credential_compromise",
+          "source_sha256": "2e614b9f6d95cf8305209f1d43e8e65375b3bbd5b057dbd532c7633a3494c450",
+          "source_version": 5,
+          "native_document_sha256": "5a0d40ed56a8673b8c65daea018a3f0bc9b4e7fc7e5fe7892c37091210485397"
+        },
+        {
+          "rule_id": "025_guardduty_ec2_backdoor_malware",
+          "source_sha256": "9714c3d499afa5de3fc3c6e1d1260579aa98b4732cd525309e7ef567f56ab9b9",
+          "source_version": 5,
+          "native_document_sha256": "b0cfe66e8653c7723a0188d3ad93982c601a5dac6d5933ebda990a175e944067"
+        },
+        {
+          "rule_id": "026_guardduty_s3_exposure_exfiltration",
+          "source_sha256": "bcf1f44005708201aa4cadfdf020c1d1b128e892e98ed32fe8fa305e1d8f26d5",
+          "source_version": 5,
+          "native_document_sha256": "0ce46c84243c87782d4ad0b86249103061412e84e33145dcfeddd1a1ae5ceb53"
+        },
+        {
+          "rule_id": "027_guardduty_attack_sequence",
+          "source_sha256": "95913b96a9041ce3ecb3ee165dc568570a9b2390e3f0ea722eb0391e0daae91b",
+          "source_version": 4,
+          "native_document_sha256": "e093e6d44d43034a429619017872ba88d638ebdf5a6e5c3271245606def03148"
+        }
+      ],
+      "sha256": "3e8f6ffee2b6a12057a8d7cf4c282da6813f0f319c48cadd6ab4c0d7931355be"
+    },
+    {
+      "id": "aws-standard",
+      "title": "Standard",
+      "version": "2.0.0",
+      "rule_ids": [
+        "001_console_login_no_mfa",
+        "002_root_account_any_action",
+        "003_root_console_login",
+        "004_root_access_key_created",
+        "005_iam_user_created",
+        "006_access_key_created",
+        "007_iam_role_created",
+        "009_admin_policy_attached",
+        "010_wildcard_inline_policy",
+        "012_cloudtrail_tampered",
+        "013_guardduty_tampered",
+        "014_config_recorder_stopped",
+        "015_security_hub_disabled",
+        "016_secretsmanager_accessed",
+        "017_ssm_parameter_accessed",
+        "018_s3_bucket_made_public",
+        "024_guardduty_iam_credential_compromise",
+        "025_guardduty_ec2_backdoor_malware",
+        "026_guardduty_s3_exposure_exfiltration",
+        "027_guardduty_attack_sequence"
+      ],
+      "rule_count": 20,
+      "program_pins": [
+        {
+          "kind": "profile",
+          "id": "aws-essential",
+          "version": "2.0.0",
+          "manifest_sha256": "fa76ce3303825a9a7109db03a8f9f657f2c94a3bb1c7ac1f78ce3627f99b5fab"
+        },
+        {
+          "kind": "profile",
+          "id": "aws-standard",
+          "version": "2.0.0",
+          "manifest_sha256": "c65b1cc917186ac46bc602ca2ef06a1a45b6971dee1d7941008181dbebe6cb07"
+        },
+        {
+          "kind": "set",
+          "id": "aws-guardduty-curated",
+          "version": "2.0.0",
+          "manifest_sha256": "38d5802d8b13860637e97857a3d9a8aa745690d7a2633b112525b98e3d3d52a5"
+        },
+        {
+          "kind": "set",
+          "id": "aws-identity",
+          "version": "2.0.0",
+          "manifest_sha256": "fb97e81158e78cd6f1c8aab234c4d030dab3e1c164eba299a1af498a9778c1a5"
+        },
+        {
+          "kind": "set",
+          "id": "aws-root-admin",
+          "version": "2.0.0",
+          "manifest_sha256": "f50566141b354ce8b9f9ce7be18c92d43e18f196dd8e693d96c30161275415c8"
+        },
+        {
+          "kind": "set",
+          "id": "aws-security-controls",
+          "version": "2.0.0",
+          "manifest_sha256": "398115f1f48f9f1c5762f736dd8f55100cc19913851cf13af14faddd8f536837"
+        },
+        {
+          "kind": "set",
+          "id": "aws-storage-secrets",
+          "version": "2.0.0",
+          "manifest_sha256": "b849c6e26ecd2d6847573ed0abb285d216006d3db9f445bb492344df1fa6ca94"
+        }
+      ],
+      "telemetry_requirements": [
+        {
+          "rule_id": "001_console_login_no_mfa",
+          "telemetry": [
+            "cloudtrail-signin-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "002_root_account_any_action",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "003_root_console_login",
+          "telemetry": [
+            "cloudtrail-signin-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "004_root_access_key_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "005_iam_user_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "006_access_key_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "007_iam_role_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "009_admin_policy_attached",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "010_wildcard_inline_policy",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "012_cloudtrail_tampered",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "013_guardduty_tampered",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        },
+        {
+          "rule_id": "014_config_recorder_stopped",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "015_security_hub_disabled",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "016_secretsmanager_accessed",
+          "telemetry": [
+            "cloudtrail-read-management-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        },
+        {
+          "rule_id": "017_ssm_parameter_accessed",
+          "telemetry": [
+            "cloudtrail-read-management-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        },
+        {
+          "rule_id": "018_s3_bucket_made_public",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "024_guardduty_iam_credential_compromise",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "025_guardduty_ec2_backdoor_malware",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "026_guardduty_s3_exposure_exfiltration",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "027_guardduty_attack_sequence",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        }
+      ],
+      "rule_pins": [
+        {
+          "rule_id": "001_console_login_no_mfa",
+          "source_sha256": "5c8761b673805e0ba338bc2601660838e422b599099316e102bea0ec52e60ba5",
+          "source_version": 4,
+          "native_document_sha256": "900d5b8f65eb66706bdd6c4d6efda6ec89855d74f63511027ff01470dbd9fb88"
+        },
+        {
+          "rule_id": "002_root_account_any_action",
+          "source_sha256": "97a590af9fa1b80a9cb585c84fdf47a19f6bf9980cc8ff8c2e939276835c3a6f",
+          "source_version": 4,
+          "native_document_sha256": "ca266cd0c4a847df6329ce517e5d07e078f3201901f4f488d4d7a2897302ab09"
+        },
+        {
+          "rule_id": "003_root_console_login",
+          "source_sha256": "3a2dd373160dc36d2a87e56190f5325cff2b18cd2c1cc43272e7396d8ce82a12",
+          "source_version": 4,
+          "native_document_sha256": "950f0ad41b59e395da425c516a686c43fdaad72b6db8061e4cdb8b3b032b33f3"
+        },
+        {
+          "rule_id": "004_root_access_key_created",
+          "source_sha256": "a2cc082c5ed4988c061f8080117e7bf29a7769b3bd78679e7635d21dbfa7098a",
+          "source_version": 5,
+          "native_document_sha256": "992e0f947543bd1e34ff42a2cca60f2579b7791481ccb4eff2e17438eb2585ac"
+        },
+        {
+          "rule_id": "005_iam_user_created",
+          "source_sha256": "0bf458b1569658fe801fe5a5be05fbc873e9dcd3f5ca401a8eb1e8f82d571e31",
+          "source_version": 4,
+          "native_document_sha256": "8b2c86a52c629e6343db6ed350537add7b1bae9d424ef202a51cfe2f03ce1679"
+        },
+        {
+          "rule_id": "006_access_key_created",
+          "source_sha256": "50fef9d07cab9af6b06655f8835dbb62aa2f9071dbba6e01891111cb77e3e30d",
+          "source_version": 4,
+          "native_document_sha256": "7be3edad411c00e86ccb6916078b7056257c4f34bdfcc3cc1e86a56795b30ba1"
+        },
+        {
+          "rule_id": "007_iam_role_created",
+          "source_sha256": "7a69e82496628a06ff09275ac44b2e78950cca37008a4a0049f2b50e08651db8",
+          "source_version": 4,
+          "native_document_sha256": "44a2f31e811276401cc7c2a0ddffc664cca0b2b38d7e1a9da440ec53e1d5d024"
+        },
+        {
+          "rule_id": "009_admin_policy_attached",
+          "source_sha256": "7f929c2059e5407047caca5b4679a6d1184387272544c65a8b96e1c8dc14c051",
+          "source_version": 5,
+          "native_document_sha256": "0e20b4eda889f1bd745f6b78bae7e160be276aaa2f3cdf30c2df98561644dac7"
+        },
+        {
+          "rule_id": "010_wildcard_inline_policy",
+          "source_sha256": "9d35311f88f80aafee0ae9c4585d037d83f8af3d11d2213607f4048eff0ee34f",
+          "source_version": 5,
+          "native_document_sha256": "b4c9d398ed5d88f30fdc15bd743872e1751609b0bd6b562b63fbc8508def153f"
+        },
+        {
+          "rule_id": "012_cloudtrail_tampered",
+          "source_sha256": "4e2f9763e9076c6855e80f34dff7156a9e55f7d56e4f3c57fc957417c390ea43",
+          "source_version": 5,
+          "native_document_sha256": "907483064acabbb81685e3ca07d83eebafcb1009f7e0e6925e41959d5f280cd1"
+        },
+        {
+          "rule_id": "013_guardduty_tampered",
+          "source_sha256": "d59c11cd691a7d91b366d92c944ea354df72d846ebbb45dc91519fe75ba8fb53",
+          "source_version": 5,
+          "native_document_sha256": "ccf4c39ee2c1c5d226b8c591b61a64afc8b3b0086289dd36a6fabdc95e3c9eac"
+        },
+        {
+          "rule_id": "014_config_recorder_stopped",
+          "source_sha256": "ca6d9749761863fec3d9dcac02e3bf9279493c9faf0ef628636dc007b25e68af",
+          "source_version": 5,
+          "native_document_sha256": "99b55e1f20e1256cc36eecfa2d96a3544a34925f99d9c4f2afca1c3f2a1aa7ac"
+        },
+        {
+          "rule_id": "015_security_hub_disabled",
+          "source_sha256": "e1cb3b72d49dd3f76423ceae16f8f7b1b2b8237dc3ebc2ea6ec89e672d6f9a67",
+          "source_version": 5,
+          "native_document_sha256": "9247e8539258ff6e18c8323f9b1c6d0386f9b94d0fe67522a947dbac7c6cf954"
+        },
+        {
+          "rule_id": "016_secretsmanager_accessed",
+          "source_sha256": "460f8b5b87a6ffb107d7bccb2c4cf766f8db52864aed701f9cc333b686e65dae",
+          "source_version": 5,
+          "native_document_sha256": "2b73ab57d79e69a74983b144e57649db2410d2189620b3f50e7eaf33f07a91b7"
+        },
+        {
+          "rule_id": "017_ssm_parameter_accessed",
+          "source_sha256": "643d5a4144eb480421346fa3845d4e3ab0a0cc7d71a992cdec383647d8f5a52c",
+          "source_version": 4,
+          "native_document_sha256": "5c541a1f9243964c6e916dbd26c04961cb696a2882e1e56478312cf340ae88f7"
+        },
+        {
+          "rule_id": "018_s3_bucket_made_public",
+          "source_sha256": "df7261c83100b46bea738d4c5dfabc9c4614c3bb58dee2ae6ea750e3b59bb227",
+          "source_version": 5,
+          "native_document_sha256": "3910352aa72756227d0d9c952480a4a6045fb4f50665fc77c7b173a570efac7b"
+        },
+        {
+          "rule_id": "024_guardduty_iam_credential_compromise",
+          "source_sha256": "2e614b9f6d95cf8305209f1d43e8e65375b3bbd5b057dbd532c7633a3494c450",
+          "source_version": 5,
+          "native_document_sha256": "5a0d40ed56a8673b8c65daea018a3f0bc9b4e7fc7e5fe7892c37091210485397"
+        },
+        {
+          "rule_id": "025_guardduty_ec2_backdoor_malware",
+          "source_sha256": "9714c3d499afa5de3fc3c6e1d1260579aa98b4732cd525309e7ef567f56ab9b9",
+          "source_version": 5,
+          "native_document_sha256": "b0cfe66e8653c7723a0188d3ad93982c601a5dac6d5933ebda990a175e944067"
+        },
+        {
+          "rule_id": "026_guardduty_s3_exposure_exfiltration",
+          "source_sha256": "bcf1f44005708201aa4cadfdf020c1d1b128e892e98ed32fe8fa305e1d8f26d5",
+          "source_version": 5,
+          "native_document_sha256": "0ce46c84243c87782d4ad0b86249103061412e84e33145dcfeddd1a1ae5ceb53"
+        },
+        {
+          "rule_id": "027_guardduty_attack_sequence",
+          "source_sha256": "95913b96a9041ce3ecb3ee165dc568570a9b2390e3f0ea722eb0391e0daae91b",
+          "source_version": 4,
+          "native_document_sha256": "e093e6d44d43034a429619017872ba88d638ebdf5a6e5c3271245606def03148"
+        }
+      ],
+      "sha256": "a5529ded6804b9276b8c2d3db50f0144c7d6f8668762ac075e7e9dfb513cbe33"
+    },
+    {
+      "id": "aws-extended",
+      "title": "Extended visibility",
+      "version": "2.0.0",
+      "rule_ids": [
+        "001_console_login_no_mfa",
+        "002_root_account_any_action",
+        "003_root_console_login",
+        "004_root_access_key_created",
+        "005_iam_user_created",
+        "006_access_key_created",
+        "007_iam_role_created",
+        "009_admin_policy_attached",
+        "010_wildcard_inline_policy",
+        "011_security_group_opened",
+        "012_cloudtrail_tampered",
+        "013_guardduty_tampered",
+        "014_config_recorder_stopped",
+        "015_security_hub_disabled",
+        "016_secretsmanager_accessed",
+        "017_ssm_parameter_accessed",
+        "018_s3_bucket_made_public",
+        "024_guardduty_iam_credential_compromise",
+        "025_guardduty_ec2_backdoor_malware",
+        "026_guardduty_s3_exposure_exfiltration",
+        "027_guardduty_attack_sequence",
+        "028_guardduty_catchall",
+        "031_rds_snapshot_public_restore",
+        "033_rds_export_requested",
+        "034_dynamodb_export_requested",
+        "035_dynamodb_scan_observed"
+      ],
+      "rule_count": 26,
+      "program_pins": [
+        {
+          "kind": "profile",
+          "id": "aws-essential",
+          "version": "2.0.0",
+          "manifest_sha256": "fa76ce3303825a9a7109db03a8f9f657f2c94a3bb1c7ac1f78ce3627f99b5fab"
+        },
+        {
+          "kind": "profile",
+          "id": "aws-extended",
+          "version": "2.0.0",
+          "manifest_sha256": "91521ff1a44372329261d6e7de9e3ec684982d88fb871f548c2c3b27845eea39"
+        },
+        {
+          "kind": "profile",
+          "id": "aws-standard",
+          "version": "2.0.0",
+          "manifest_sha256": "c65b1cc917186ac46bc602ca2ef06a1a45b6971dee1d7941008181dbebe6cb07"
+        },
+        {
+          "kind": "set",
+          "id": "aws-dynamodb",
+          "version": "2.0.0",
+          "manifest_sha256": "29162fa172931d100e67decc1a65dfd99c04d387a34e1c0ddd99ff1e1b63674b"
+        },
+        {
+          "kind": "set",
+          "id": "aws-guardduty-curated",
+          "version": "2.0.0",
+          "manifest_sha256": "38d5802d8b13860637e97857a3d9a8aa745690d7a2633b112525b98e3d3d52a5"
+        },
+        {
+          "kind": "set",
+          "id": "aws-guardduty-expanded",
+          "version": "2.0.0",
+          "manifest_sha256": "884dc2679ac867351f1c1113440999b0d17da01665c0a84feb40c6e730b68985"
+        },
+        {
+          "kind": "set",
+          "id": "aws-identity",
+          "version": "2.0.0",
+          "manifest_sha256": "fb97e81158e78cd6f1c8aab234c4d030dab3e1c164eba299a1af498a9778c1a5"
+        },
+        {
+          "kind": "set",
+          "id": "aws-network",
+          "version": "2.0.0",
+          "manifest_sha256": "8c1b048759d9b9fe4c9d53fc22c1c88f6ffbb43d7015c467d00aefadd13af2b2"
+        },
+        {
+          "kind": "set",
+          "id": "aws-rds",
+          "version": "2.0.0",
+          "manifest_sha256": "07f07401d72da6c2c063e2921d97276eda09b234f2dc975ce5b5bd89990e653c"
+        },
+        {
+          "kind": "set",
+          "id": "aws-root-admin",
+          "version": "2.0.0",
+          "manifest_sha256": "f50566141b354ce8b9f9ce7be18c92d43e18f196dd8e693d96c30161275415c8"
+        },
+        {
+          "kind": "set",
+          "id": "aws-security-controls",
+          "version": "2.0.0",
+          "manifest_sha256": "398115f1f48f9f1c5762f736dd8f55100cc19913851cf13af14faddd8f536837"
+        },
+        {
+          "kind": "set",
+          "id": "aws-storage-secrets",
+          "version": "2.0.0",
+          "manifest_sha256": "b849c6e26ecd2d6847573ed0abb285d216006d3db9f445bb492344df1fa6ca94"
+        }
+      ],
+      "telemetry_requirements": [
+        {
+          "rule_id": "001_console_login_no_mfa",
+          "telemetry": [
+            "cloudtrail-signin-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "002_root_account_any_action",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "003_root_console_login",
+          "telemetry": [
+            "cloudtrail-signin-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "004_root_access_key_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "005_iam_user_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "006_access_key_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "007_iam_role_created",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "009_admin_policy_attached",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "010_wildcard_inline_policy",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "011_security_group_opened",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "012_cloudtrail_tampered",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "013_guardduty_tampered",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        },
+        {
+          "rule_id": "014_config_recorder_stopped",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "015_security_hub_disabled",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "016_secretsmanager_accessed",
+          "telemetry": [
+            "cloudtrail-read-management-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        },
+        {
+          "rule_id": "017_ssm_parameter_accessed",
+          "telemetry": [
+            "cloudtrail-read-management-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        },
+        {
+          "rule_id": "018_s3_bucket_made_public",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "024_guardduty_iam_credential_compromise",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "025_guardduty_ec2_backdoor_malware",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "026_guardduty_s3_exposure_exfiltration",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "027_guardduty_attack_sequence",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "028_guardduty_catchall",
+          "telemetry": [
+            "guardduty-findings"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "031_rds_snapshot_public_restore",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "033_rds_export_requested",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": null
+        },
+        {
+          "rule_id": "034_dynamodb_export_requested",
+          "telemetry": [
+            "cloudtrail-management-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        },
+        {
+          "rule_id": "035_dynamodb_scan_observed",
+          "telemetry": [
+            "cloudtrail-data-events"
+          ],
+          "known_ingestion_issue": "core-ingestion-pattern-and-read-management-state"
+        }
+      ],
+      "rule_pins": [
+        {
+          "rule_id": "001_console_login_no_mfa",
+          "source_sha256": "5c8761b673805e0ba338bc2601660838e422b599099316e102bea0ec52e60ba5",
+          "source_version": 4,
+          "native_document_sha256": "900d5b8f65eb66706bdd6c4d6efda6ec89855d74f63511027ff01470dbd9fb88"
+        },
+        {
+          "rule_id": "002_root_account_any_action",
+          "source_sha256": "97a590af9fa1b80a9cb585c84fdf47a19f6bf9980cc8ff8c2e939276835c3a6f",
+          "source_version": 4,
+          "native_document_sha256": "ca266cd0c4a847df6329ce517e5d07e078f3201901f4f488d4d7a2897302ab09"
+        },
+        {
+          "rule_id": "003_root_console_login",
+          "source_sha256": "3a2dd373160dc36d2a87e56190f5325cff2b18cd2c1cc43272e7396d8ce82a12",
+          "source_version": 4,
+          "native_document_sha256": "950f0ad41b59e395da425c516a686c43fdaad72b6db8061e4cdb8b3b032b33f3"
+        },
+        {
+          "rule_id": "004_root_access_key_created",
+          "source_sha256": "a2cc082c5ed4988c061f8080117e7bf29a7769b3bd78679e7635d21dbfa7098a",
+          "source_version": 5,
+          "native_document_sha256": "992e0f947543bd1e34ff42a2cca60f2579b7791481ccb4eff2e17438eb2585ac"
+        },
+        {
+          "rule_id": "005_iam_user_created",
+          "source_sha256": "0bf458b1569658fe801fe5a5be05fbc873e9dcd3f5ca401a8eb1e8f82d571e31",
+          "source_version": 4,
+          "native_document_sha256": "8b2c86a52c629e6343db6ed350537add7b1bae9d424ef202a51cfe2f03ce1679"
+        },
+        {
+          "rule_id": "006_access_key_created",
+          "source_sha256": "50fef9d07cab9af6b06655f8835dbb62aa2f9071dbba6e01891111cb77e3e30d",
+          "source_version": 4,
+          "native_document_sha256": "7be3edad411c00e86ccb6916078b7056257c4f34bdfcc3cc1e86a56795b30ba1"
+        },
+        {
+          "rule_id": "007_iam_role_created",
+          "source_sha256": "7a69e82496628a06ff09275ac44b2e78950cca37008a4a0049f2b50e08651db8",
+          "source_version": 4,
+          "native_document_sha256": "44a2f31e811276401cc7c2a0ddffc664cca0b2b38d7e1a9da440ec53e1d5d024"
+        },
+        {
+          "rule_id": "009_admin_policy_attached",
+          "source_sha256": "7f929c2059e5407047caca5b4679a6d1184387272544c65a8b96e1c8dc14c051",
+          "source_version": 5,
+          "native_document_sha256": "0e20b4eda889f1bd745f6b78bae7e160be276aaa2f3cdf30c2df98561644dac7"
+        },
+        {
+          "rule_id": "010_wildcard_inline_policy",
+          "source_sha256": "9d35311f88f80aafee0ae9c4585d037d83f8af3d11d2213607f4048eff0ee34f",
+          "source_version": 5,
+          "native_document_sha256": "b4c9d398ed5d88f30fdc15bd743872e1751609b0bd6b562b63fbc8508def153f"
+        },
+        {
+          "rule_id": "011_security_group_opened",
+          "source_sha256": "eb27e4b0ff8f9e509d96e33d5482535d8b9d0ea6c98d4b18ab77dbe07645bb65",
+          "source_version": 5,
+          "native_document_sha256": "c69bba78d857cc4a7f26d0670bf01324b3daa7178c7373a261be0bab1bcc6168"
+        },
+        {
+          "rule_id": "012_cloudtrail_tampered",
+          "source_sha256": "4e2f9763e9076c6855e80f34dff7156a9e55f7d56e4f3c57fc957417c390ea43",
+          "source_version": 5,
+          "native_document_sha256": "907483064acabbb81685e3ca07d83eebafcb1009f7e0e6925e41959d5f280cd1"
+        },
+        {
+          "rule_id": "013_guardduty_tampered",
+          "source_sha256": "d59c11cd691a7d91b366d92c944ea354df72d846ebbb45dc91519fe75ba8fb53",
+          "source_version": 5,
+          "native_document_sha256": "ccf4c39ee2c1c5d226b8c591b61a64afc8b3b0086289dd36a6fabdc95e3c9eac"
+        },
+        {
+          "rule_id": "014_config_recorder_stopped",
+          "source_sha256": "ca6d9749761863fec3d9dcac02e3bf9279493c9faf0ef628636dc007b25e68af",
+          "source_version": 5,
+          "native_document_sha256": "99b55e1f20e1256cc36eecfa2d96a3544a34925f99d9c4f2afca1c3f2a1aa7ac"
+        },
+        {
+          "rule_id": "015_security_hub_disabled",
+          "source_sha256": "e1cb3b72d49dd3f76423ceae16f8f7b1b2b8237dc3ebc2ea6ec89e672d6f9a67",
+          "source_version": 5,
+          "native_document_sha256": "9247e8539258ff6e18c8323f9b1c6d0386f9b94d0fe67522a947dbac7c6cf954"
+        },
+        {
+          "rule_id": "016_secretsmanager_accessed",
+          "source_sha256": "460f8b5b87a6ffb107d7bccb2c4cf766f8db52864aed701f9cc333b686e65dae",
+          "source_version": 5,
+          "native_document_sha256": "2b73ab57d79e69a74983b144e57649db2410d2189620b3f50e7eaf33f07a91b7"
+        },
+        {
+          "rule_id": "017_ssm_parameter_accessed",
+          "source_sha256": "643d5a4144eb480421346fa3845d4e3ab0a0cc7d71a992cdec383647d8f5a52c",
+          "source_version": 4,
+          "native_document_sha256": "5c541a1f9243964c6e916dbd26c04961cb696a2882e1e56478312cf340ae88f7"
+        },
+        {
+          "rule_id": "018_s3_bucket_made_public",
+          "source_sha256": "df7261c83100b46bea738d4c5dfabc9c4614c3bb58dee2ae6ea750e3b59bb227",
+          "source_version": 5,
+          "native_document_sha256": "3910352aa72756227d0d9c952480a4a6045fb4f50665fc77c7b173a570efac7b"
+        },
+        {
+          "rule_id": "024_guardduty_iam_credential_compromise",
+          "source_sha256": "2e614b9f6d95cf8305209f1d43e8e65375b3bbd5b057dbd532c7633a3494c450",
+          "source_version": 5,
+          "native_document_sha256": "5a0d40ed56a8673b8c65daea018a3f0bc9b4e7fc7e5fe7892c37091210485397"
+        },
+        {
+          "rule_id": "025_guardduty_ec2_backdoor_malware",
+          "source_sha256": "9714c3d499afa5de3fc3c6e1d1260579aa98b4732cd525309e7ef567f56ab9b9",
+          "source_version": 5,
+          "native_document_sha256": "b0cfe66e8653c7723a0188d3ad93982c601a5dac6d5933ebda990a175e944067"
+        },
+        {
+          "rule_id": "026_guardduty_s3_exposure_exfiltration",
+          "source_sha256": "bcf1f44005708201aa4cadfdf020c1d1b128e892e98ed32fe8fa305e1d8f26d5",
+          "source_version": 5,
+          "native_document_sha256": "0ce46c84243c87782d4ad0b86249103061412e84e33145dcfeddd1a1ae5ceb53"
+        },
+        {
+          "rule_id": "027_guardduty_attack_sequence",
+          "source_sha256": "95913b96a9041ce3ecb3ee165dc568570a9b2390e3f0ea722eb0391e0daae91b",
+          "source_version": 4,
+          "native_document_sha256": "e093e6d44d43034a429619017872ba88d638ebdf5a6e5c3271245606def03148"
+        },
+        {
+          "rule_id": "028_guardduty_catchall",
+          "source_sha256": "bb5a70b3cdfa8c9ee71de40b4f020f52e3749f2e6468b5121967d2b83495eaec",
+          "source_version": 4,
+          "native_document_sha256": "3e006ada5f294f01fa52d85a5a780c7c56209301b7487824462d80ee4eebb0e8"
+        },
+        {
+          "rule_id": "031_rds_snapshot_public_restore",
+          "source_sha256": "f47d1291664a6d79645f932297847bad8c3077ae18e77e43e80735124712df0d",
+          "source_version": 4,
+          "native_document_sha256": "3a119a4c686b6b4139d93c37c4d87287494238fb94ba06f59b4de2f04c0bed07"
+        },
+        {
+          "rule_id": "033_rds_export_requested",
+          "source_sha256": "ffd58306519a087e651f4ac923af0705fd64050393789d099cef4f330a681da9",
+          "source_version": 4,
+          "native_document_sha256": "53b50d693f337602d74b09b08c1280f123ddc1163829c9253f70e770fc341eb6"
+        },
+        {
+          "rule_id": "034_dynamodb_export_requested",
+          "source_sha256": "925288f70a783dc62540695e999680ae8bbada31aefbebf41fc498fbee097d9d",
+          "source_version": 4,
+          "native_document_sha256": "08a6ad85d842cf1709963ea620f7b150d9661dfff8c6de91bcecc976cce4fe03"
+        },
+        {
+          "rule_id": "035_dynamodb_scan_observed",
+          "source_sha256": "09f862687a4f3faae078e286505c1cc5815a81b27d696fcc0631bfcbf9108e61",
+          "source_version": 4,
+          "native_document_sha256": "744455618c496a1405d305089165ce6f6d0bc0312ba93364e95e00ce79e693a4"
+        }
+      ],
+      "sha256": "86372b2356eaa84f1d94bce3d86b8308d14faf6c4c733f3dc92c75bf92d2acf0"
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "001_console_login_no_mfa",
+      "path": "cloudtrail/001_console_login_no_mfa.json",
+      "source_version": 4,
+      "source_sha256": "5c8761b673805e0ba338bc2601660838e422b599099316e102bea0ec52e60ba5",
+      "source_json": "{\n  \"rule_id\": \"001_console_login_no_mfa\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Successful IAM-user console login without MFA\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": true,\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 4,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"signin.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"equals\",\n      \"value\": \"ConsoleLogin\"\n    },\n    {\n      \"field\": \"actor.type\",\n      \"op\": \"equals\",\n      \"value\": \"IAMUser\"\n    },\n    {\n      \"field\": \"raw_event.detail.responseElements.ConsoleLogin\",\n      \"op\": \"equals\",\n      \"value\": \"Success\"\n    },\n    {\n      \"field\": \"raw_event.detail.additionalEventData.MFAUsed\",\n      \"op\": \"equals\",\n      \"value\": \"No\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"actor.arn\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"signin\"\n    ],\n    \"tactic\": [\n      \"TA0001\"\n    ],\n    \"other\": [\n      \"identity\",\n      \"console-login\",\n      \"mfa\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "001_console_login_no_mfa",
+        "rule_kind": "signal",
+        "description": "Successful IAM-user console login without MFA",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": true,
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 4,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "signin.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "equals",
+            "value": "ConsoleLogin"
+          },
+          {
+            "field": "actor.type",
+            "op": "equals",
+            "value": "IAMUser"
+          },
+          {
+            "field": "raw_event.detail.responseElements.ConsoleLogin",
+            "op": "equals",
+            "value": "Success"
+          },
+          {
+            "field": "raw_event.detail.additionalEventData.MFAUsed",
+            "op": "equals",
+            "value": "No"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "actor.arn",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "signin"
+          ],
+          "tactic": [
+            "TA0001"
+          ],
+          "other": [
+            "identity",
+            "console-login",
+            "mfa"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "900d5b8f65eb66706bdd6c4d6efda6ec89855d74f63511027ff01470dbd9fb88"
+    },
+    {
+      "rule_id": "002_root_account_any_action",
+      "path": "cloudtrail/002_root_account_any_action.json",
+      "source_version": 4,
+      "source_sha256": "97a590af9fa1b80a9cb585c84fdf47a19f6bf9980cc8ff8c2e939276835c3a6f",
+      "source_json": "{\n  \"rule_id\": \"002_root_account_any_action\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Root principal API or sign-in activity observed (any outcome)\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": false,\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 4,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"actor.type\",\n      \"op\": \"equals\",\n      \"value\": \"Root\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"iam\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"identity\",\n      \"root-account\",\n      \"administrative-activity\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "002_root_account_any_action",
+        "rule_kind": "signal",
+        "description": "Root principal API or sign-in activity observed (any outcome)",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": false,
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 4,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "actor.type",
+            "op": "equals",
+            "value": "Root"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "iam"
+          ],
+          "tactic": [],
+          "other": [
+            "identity",
+            "root-account",
+            "administrative-activity"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "ca266cd0c4a847df6329ce517e5d07e078f3201901f4f488d4d7a2897302ab09"
+    },
+    {
+      "rule_id": "003_root_console_login",
+      "path": "cloudtrail/003_root_console_login.json",
+      "source_version": 4,
+      "source_sha256": "3a2dd373160dc36d2a87e56190f5325cff2b18cd2c1cc43272e7396d8ce82a12",
+      "source_json": "{\n  \"rule_id\": \"003_root_console_login\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Successful root console login observed\",\n  \"enabled\": true,\n  \"severity\": \"CRITICAL\",\n  \"notify\": true,\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 4,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"signin.amazonaws.com\"\n    },\n    {\n      \"field\": \"actor.type\",\n      \"op\": \"equals\",\n      \"value\": \"Root\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"equals\",\n      \"value\": \"ConsoleLogin\"\n    },\n    {\n      \"field\": \"raw_event.detail.responseElements.ConsoleLogin\",\n      \"op\": \"equals\",\n      \"value\": \"Success\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"signin\"\n    ],\n    \"tactic\": [\n      \"TA0001\"\n    ],\n    \"other\": [\n      \"identity\",\n      \"root-account\",\n      \"console-login\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "003_root_console_login",
+        "rule_kind": "signal",
+        "description": "Successful root console login observed",
+        "enabled": true,
+        "severity": "CRITICAL",
+        "notify": true,
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 4,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "signin.amazonaws.com"
+          },
+          {
+            "field": "actor.type",
+            "op": "equals",
+            "value": "Root"
+          },
+          {
+            "field": "activity_name",
+            "op": "equals",
+            "value": "ConsoleLogin"
+          },
+          {
+            "field": "raw_event.detail.responseElements.ConsoleLogin",
+            "op": "equals",
+            "value": "Success"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "signin"
+          ],
+          "tactic": [
+            "TA0001"
+          ],
+          "other": [
+            "identity",
+            "root-account",
+            "console-login"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "950f0ad41b59e395da425c516a686c43fdaad72b6db8061e4cdb8b3b032b33f3"
+    },
+    {
+      "rule_id": "004_root_access_key_created",
+      "path": "cloudtrail/004_root_access_key_created.json",
+      "source_version": 5,
+      "source_sha256": "a2cc082c5ed4988c061f8080117e7bf29a7769b3bd78679e7635d21dbfa7098a",
+      "source_json": "{\n  \"rule_id\": \"004_root_access_key_created\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Root access key creation accepted\",\n  \"enabled\": true,\n  \"severity\": \"CRITICAL\",\n  \"notify\": true,\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"iam.amazonaws.com\"\n    },\n    {\n      \"field\": \"actor.type\",\n      \"op\": \"equals\",\n      \"value\": \"Root\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"equals\",\n      \"value\": \"CreateAccessKey\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"iam\"\n    ],\n    \"tactic\": [\n      \"TA0003\"\n    ],\n    \"other\": [\n      \"identity\",\n      \"root-account\",\n      \"access-key\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "004_root_access_key_created",
+        "rule_kind": "signal",
+        "description": "Root access key creation accepted",
+        "enabled": true,
+        "severity": "CRITICAL",
+        "notify": true,
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "iam.amazonaws.com"
+          },
+          {
+            "field": "actor.type",
+            "op": "equals",
+            "value": "Root"
+          },
+          {
+            "field": "activity_name",
+            "op": "equals",
+            "value": "CreateAccessKey"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "iam"
+          ],
+          "tactic": [
+            "TA0003"
+          ],
+          "other": [
+            "identity",
+            "root-account",
+            "access-key"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "992e0f947543bd1e34ff42a2cca60f2579b7791481ccb4eff2e17438eb2585ac"
+    },
+    {
+      "rule_id": "005_iam_user_created",
+      "path": "cloudtrail/005_iam_user_created.json",
+      "source_version": 4,
+      "source_sha256": "0bf458b1569658fe801fe5a5be05fbc873e9dcd3f5ca401a8eb1e8f82d571e31",
+      "source_json": "{\n  \"rule_id\": \"005_iam_user_created\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"IAM user creation accepted; provisioning context required\",\n  \"enabled\": true,\n  \"severity\": \"MEDIUM\",\n  \"notify\": false,\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 4,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"iam.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"equals\",\n      \"value\": \"CreateUser\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.userName\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"iam\"\n    ],\n    \"tactic\": [\n      \"TA0003\"\n    ],\n    \"other\": [\n      \"identity\",\n      \"account-creation\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "005_iam_user_created",
+        "rule_kind": "signal",
+        "description": "IAM user creation accepted; provisioning context required",
+        "enabled": true,
+        "severity": "MEDIUM",
+        "notify": false,
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 4,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "iam.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "equals",
+            "value": "CreateUser"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.userName",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "iam"
+          ],
+          "tactic": [
+            "TA0003"
+          ],
+          "other": [
+            "identity",
+            "account-creation"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "8b2c86a52c629e6343db6ed350537add7b1bae9d424ef202a51cfe2f03ce1679"
+    },
+    {
+      "rule_id": "006_access_key_created",
+      "path": "cloudtrail/006_access_key_created.json",
+      "source_version": 4,
+      "source_sha256": "50fef9d07cab9af6b06655f8835dbb62aa2f9071dbba6e01891111cb77e3e30d",
+      "source_json": "{\n  \"rule_id\": \"006_access_key_created\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Non-root IAM access key creation accepted\",\n  \"enabled\": true,\n  \"severity\": \"MEDIUM\",\n  \"notify\": false,\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 4,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"iam.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"equals\",\n      \"value\": \"CreateAccessKey\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"actor.type\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"actor.type\",\n      \"op\": \"not_equals\",\n      \"value\": \"Root\"\n    },\n    {\n      \"field\": \"actor.arn\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"iam\"\n    ],\n    \"tactic\": [\n      \"TA0003\"\n    ],\n    \"other\": [\n      \"identity\",\n      \"access-key\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "006_access_key_created",
+        "rule_kind": "signal",
+        "description": "Non-root IAM access key creation accepted",
+        "enabled": true,
+        "severity": "MEDIUM",
+        "notify": false,
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 4,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "iam.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "equals",
+            "value": "CreateAccessKey"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "actor.type",
+            "op": "exists"
+          },
+          {
+            "field": "actor.type",
+            "op": "not_equals",
+            "value": "Root"
+          },
+          {
+            "field": "actor.arn",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "iam"
+          ],
+          "tactic": [
+            "TA0003"
+          ],
+          "other": [
+            "identity",
+            "access-key"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "7be3edad411c00e86ccb6916078b7056257c4f34bdfcc3cc1e86a56795b30ba1"
+    },
+    {
+      "rule_id": "007_iam_role_created",
+      "path": "cloudtrail/007_iam_role_created.json",
+      "source_version": 4,
+      "source_sha256": "7a69e82496628a06ff09275ac44b2e78950cca37008a4a0049f2b50e08651db8",
+      "source_json": "{\n  \"rule_id\": \"007_iam_role_created\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"IAM role creation accepted; persistence intent unproven\",\n  \"enabled\": true,\n  \"severity\": \"MEDIUM\",\n  \"notify\": false,\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 4,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"iam.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"equals\",\n      \"value\": \"CreateRole\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.roleName\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"iam\"\n    ],\n    \"tactic\": [\n      \"TA0003\"\n    ],\n    \"other\": [\n      \"identity\",\n      \"role-creation\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "007_iam_role_created",
+        "rule_kind": "signal",
+        "description": "IAM role creation accepted; persistence intent unproven",
+        "enabled": true,
+        "severity": "MEDIUM",
+        "notify": false,
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 4,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "iam.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "equals",
+            "value": "CreateRole"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.roleName",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "iam"
+          ],
+          "tactic": [
+            "TA0003"
+          ],
+          "other": [
+            "identity",
+            "role-creation"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "44a2f31e811276401cc7c2a0ddffc664cca0b2b38d7e1a9da440ec53e1d5d024"
+    },
+    {
+      "rule_id": "009_admin_policy_attached",
+      "path": "cloudtrail/009_admin_policy_attached.json",
+      "source_version": 5,
+      "source_sha256": "7f929c2059e5407047caca5b4679a6d1184387272544c65a8b96e1c8dc14c051",
+      "source_json": "{\n  \"rule_id\": \"009_admin_policy_attached\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"AWS-managed AdministratorAccess policy attachment accepted\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"iam.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"AttachUserPolicy\",\n        \"AttachRolePolicy\",\n        \"AttachGroupPolicy\"\n      ]\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.policyArn\",\n      \"op\": \"in\",\n      \"value\": [\n        \"arn:aws:iam::aws:policy/AdministratorAccess\",\n        \"arn:aws-us-gov:iam::aws:policy/AdministratorAccess\",\n        \"arn:aws-cn:iam::aws:policy/AdministratorAccess\"\n      ]\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"op\": \"any_of\",\n      \"value\": [\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"AttachUserPolicy\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.userName\",\n            \"op\": \"exists\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"AttachRolePolicy\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.roleName\",\n            \"op\": \"exists\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"AttachGroupPolicy\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.groupName\",\n            \"op\": \"exists\"\n          }\n        ]\n      ]\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"iam\"\n    ],\n    \"tactic\": [\n      \"TA0004\"\n    ],\n    \"other\": [\n      \"identity\",\n      \"administrator-access\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "009_admin_policy_attached",
+        "rule_kind": "signal",
+        "description": "AWS-managed AdministratorAccess policy attachment accepted",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "iam.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "AttachUserPolicy",
+              "AttachRolePolicy",
+              "AttachGroupPolicy"
+            ]
+          },
+          {
+            "field": "raw_event.detail.requestParameters.policyArn",
+            "op": "in",
+            "value": [
+              "arn:aws:iam::aws:policy/AdministratorAccess",
+              "arn:aws-us-gov:iam::aws:policy/AdministratorAccess",
+              "arn:aws-cn:iam::aws:policy/AdministratorAccess"
+            ]
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "op": "any_of",
+            "value": [
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "AttachUserPolicy"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.userName",
+                  "op": "exists"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "AttachRolePolicy"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.roleName",
+                  "op": "exists"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "AttachGroupPolicy"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.groupName",
+                  "op": "exists"
+                }
+              ]
+            ]
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "iam"
+          ],
+          "tactic": [
+            "TA0004"
+          ],
+          "other": [
+            "identity",
+            "administrator-access"
+          ]
+        }
+      },
+      "native_document_sha256": "0e20b4eda889f1bd745f6b78bae7e160be276aaa2f3cdf30c2df98561644dac7"
+    },
+    {
+      "rule_id": "010_wildcard_inline_policy",
+      "path": "cloudtrail/010_wildcard_inline_policy.json",
+      "source_version": 5,
+      "source_sha256": "9d35311f88f80aafee0ae9c4585d037d83f8af3d11d2213607f4048eff0ee34f",
+      "source_json": "{\n  \"rule_id\": \"010_wildcard_inline_policy\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Inline IAM policy write accepted; wildcard or elevated permissions not established\",\n  \"enabled\": true,\n  \"severity\": \"MEDIUM\",\n  \"notify\": false,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"iam.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"PutUserPolicy\",\n        \"PutRolePolicy\",\n        \"PutGroupPolicy\"\n      ]\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.policyName\",\n      \"op\": \"exists\"\n    },\n    {\n      \"op\": \"any_of\",\n      \"value\": [\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"PutUserPolicy\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.userName\",\n            \"op\": \"exists\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"PutRolePolicy\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.roleName\",\n            \"op\": \"exists\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"PutGroupPolicy\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.groupName\",\n            \"op\": \"exists\"\n          }\n        ]\n      ]\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"iam\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"identity\",\n      \"inline-policy-write\",\n      \"administrative-review\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "010_wildcard_inline_policy",
+        "rule_kind": "signal",
+        "description": "Inline IAM policy write accepted; wildcard or elevated permissions not established",
+        "enabled": true,
+        "severity": "MEDIUM",
+        "notify": false,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "iam.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "PutUserPolicy",
+              "PutRolePolicy",
+              "PutGroupPolicy"
+            ]
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.policyName",
+            "op": "exists"
+          },
+          {
+            "op": "any_of",
+            "value": [
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "PutUserPolicy"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.userName",
+                  "op": "exists"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "PutRolePolicy"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.roleName",
+                  "op": "exists"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "PutGroupPolicy"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.groupName",
+                  "op": "exists"
+                }
+              ]
+            ]
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "iam"
+          ],
+          "tactic": [],
+          "other": [
+            "identity",
+            "inline-policy-write",
+            "administrative-review"
+          ]
+        }
+      },
+      "native_document_sha256": "b4c9d398ed5d88f30fdc15bd743872e1751609b0bd6b562b63fbc8508def153f"
+    },
+    {
+      "rule_id": "011_security_group_opened",
+      "path": "cloudtrail/011_security_group_opened.json",
+      "source_version": 5,
+      "source_sha256": "eb27e4b0ff8f9e509d96e33d5482535d8b9d0ea6c98d4b18ab77dbe07645bb65",
+      "source_json": "{\n  \"rule_id\": \"011_security_group_opened\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Security group ingress or egress authorization accepted; public access not established\",\n  \"enabled\": true,\n  \"severity\": \"LOW\",\n  \"notify\": false,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"ec2.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"AuthorizeSecurityGroupIngress\",\n        \"AuthorizeSecurityGroupEgress\"\n      ]\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"op\": \"any_of\",\n      \"value\": [\n        [\n          {\n            \"field\": \"raw_event.detail.requestParameters.groupId\",\n            \"op\": \"exists\"\n          }\n        ],\n        [\n          {\n            \"field\": \"raw_event.detail.requestParameters.groupName\",\n            \"op\": \"exists\"\n          }\n        ]\n      ]\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"ec2\"\n    ],\n    \"tactic\": [\n      \"TA0112\"\n    ],\n    \"other\": [\n      \"network-change\",\n      \"security-group\",\n      \"administrative-review\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "011_security_group_opened",
+        "rule_kind": "signal",
+        "description": "Security group ingress or egress authorization accepted; public access not established",
+        "enabled": true,
+        "severity": "LOW",
+        "notify": false,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "ec2.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "AuthorizeSecurityGroupIngress",
+              "AuthorizeSecurityGroupEgress"
+            ]
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "op": "any_of",
+            "value": [
+              [
+                {
+                  "field": "raw_event.detail.requestParameters.groupId",
+                  "op": "exists"
+                }
+              ],
+              [
+                {
+                  "field": "raw_event.detail.requestParameters.groupName",
+                  "op": "exists"
+                }
+              ]
+            ]
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "ec2"
+          ],
+          "tactic": [
+            "TA0112"
+          ],
+          "other": [
+            "network-change",
+            "security-group",
+            "administrative-review"
+          ]
+        }
+      },
+      "native_document_sha256": "c69bba78d857cc4a7f26d0670bf01324b3daa7178c7373a261be0bab1bcc6168"
+    },
+    {
+      "rule_id": "012_cloudtrail_tampered",
+      "path": "cloudtrail/012_cloudtrail_tampered.json",
+      "source_version": 5,
+      "source_sha256": "4e2f9763e9076c6855e80f34dff7156a9e55f7d56e4f3c57fc957417c390ea43",
+      "source_json": "{\n  \"rule_id\": \"012_cloudtrail_tampered\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"CloudTrail logging stop, deletion or explicit coverage/validation weakening accepted\",\n  \"enabled\": true,\n  \"severity\": \"CRITICAL\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail.amazonaws.com\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"op\": \"any_of\",\n      \"value\": [\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"StopLogging\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"DeleteTrail\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"UpdateTrail\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.isMultiRegionTrail\",\n            \"op\": \"boolean_equals\",\n            \"value\": false\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"UpdateTrail\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.includeGlobalServiceEvents\",\n            \"op\": \"boolean_equals\",\n            \"value\": false\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"UpdateTrail\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.enableLogFileValidation\",\n            \"op\": \"boolean_equals\",\n            \"value\": false\n          }\n        ]\n      ]\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"cloudtrail\"\n    ],\n    \"tactic\": [\n      \"TA0112\"\n    ],\n    \"other\": [\n      \"logging-disruption\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "012_cloudtrail_tampered",
+        "rule_kind": "signal",
+        "description": "CloudTrail logging stop, deletion or explicit coverage/validation weakening accepted",
+        "enabled": true,
+        "severity": "CRITICAL",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "cloudtrail.amazonaws.com"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "op": "any_of",
+            "value": [
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "StopLogging"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "DeleteTrail"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "UpdateTrail"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.isMultiRegionTrail",
+                  "op": "boolean_equals",
+                  "value": false
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "UpdateTrail"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.includeGlobalServiceEvents",
+                  "op": "boolean_equals",
+                  "value": false
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "UpdateTrail"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.enableLogFileValidation",
+                  "op": "boolean_equals",
+                  "value": false
+                }
+              ]
+            ]
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "cloudtrail"
+          ],
+          "tactic": [
+            "TA0112"
+          ],
+          "other": [
+            "logging-disruption"
+          ]
+        }
+      },
+      "native_document_sha256": "907483064acabbb81685e3ca07d83eebafcb1009f7e0e6925e41959d5f280cd1"
+    },
+    {
+      "rule_id": "013_guardduty_tampered",
+      "path": "cloudtrail/013_guardduty_tampered.json",
+      "source_version": 5,
+      "source_sha256": "d59c11cd691a7d91b366d92c944ea354df72d846ebbb45dc91519fe75ba8fb53",
+      "source_json": "{\n  \"rule_id\": \"013_guardduty_tampered\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"GuardDuty detector disabling/deletion or administrator association change accepted\",\n  \"enabled\": true,\n  \"severity\": \"CRITICAL\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"guardduty.amazonaws.com\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"op\": \"any_of\",\n      \"value\": [\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"DeleteDetector\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"DisassociateFromMasterAccount\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"DisassociateMembers\"\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"UpdateDetector\"\n          },\n          {\n            \"field\": \"raw_event.detail.requestParameters.enable\",\n            \"op\": \"boolean_equals\",\n            \"value\": false\n          }\n        ],\n        [\n          {\n            \"field\": \"activity_name\",\n            \"op\": \"equals\",\n            \"value\": \"DisassociateFromAdministratorAccount\"\n          }\n        ]\n      ]\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"guardduty\"\n    ],\n    \"tactic\": [\n      \"TA0112\"\n    ],\n    \"other\": [\n      \"detection-disruption\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "013_guardduty_tampered",
+        "rule_kind": "signal",
+        "description": "GuardDuty detector disabling/deletion or administrator association change accepted",
+        "enabled": true,
+        "severity": "CRITICAL",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "guardduty.amazonaws.com"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "op": "any_of",
+            "value": [
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "DeleteDetector"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "DisassociateFromMasterAccount"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "DisassociateMembers"
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "UpdateDetector"
+                },
+                {
+                  "field": "raw_event.detail.requestParameters.enable",
+                  "op": "boolean_equals",
+                  "value": false
+                }
+              ],
+              [
+                {
+                  "field": "activity_name",
+                  "op": "equals",
+                  "value": "DisassociateFromAdministratorAccount"
+                }
+              ]
+            ]
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "guardduty"
+          ],
+          "tactic": [
+            "TA0112"
+          ],
+          "other": [
+            "detection-disruption"
+          ]
+        }
+      },
+      "native_document_sha256": "ccf4c39ee2c1c5d226b8c591b61a64afc8b3b0086289dd36a6fabdc95e3c9eac"
+    },
+    {
+      "rule_id": "014_config_recorder_stopped",
+      "path": "cloudtrail/014_config_recorder_stopped.json",
+      "source_version": 5,
+      "source_sha256": "ca6d9749761863fec3d9dcac02e3bf9279493c9faf0ef628636dc007b25e68af",
+      "source_json": "{\n  \"rule_id\": \"014_config_recorder_stopped\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"AWS Config recorder or delivery-channel disruption request accepted\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"StopConfigurationRecorder\",\n        \"DeleteConfigurationRecorder\",\n        \"DeleteDeliveryChannel\"\n      ]\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"config.amazonaws.com\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"config\"\n    ],\n    \"tactic\": [\n      \"TA0112\"\n    ],\n    \"other\": [\n      \"logging-disruption\",\n      \"configuration-monitoring\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "014_config_recorder_stopped",
+        "rule_kind": "signal",
+        "description": "AWS Config recorder or delivery-channel disruption request accepted",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "StopConfigurationRecorder",
+              "DeleteConfigurationRecorder",
+              "DeleteDeliveryChannel"
+            ]
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "config.amazonaws.com"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "config"
+          ],
+          "tactic": [
+            "TA0112"
+          ],
+          "other": [
+            "logging-disruption",
+            "configuration-monitoring"
+          ]
+        }
+      },
+      "native_document_sha256": "99b55e1f20e1256cc36eecfa2d96a3544a34925f99d9c4f2afca1c3f2a1aa7ac"
+    },
+    {
+      "rule_id": "015_security_hub_disabled",
+      "path": "cloudtrail/015_security_hub_disabled.json",
+      "source_version": 5,
+      "source_sha256": "e1cb3b72d49dd3f76423ceae16f8f7b1b2b8237dc3ebc2ea6ec89e672d6f9a67",
+      "source_json": "{\n  \"rule_id\": \"015_security_hub_disabled\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Security Hub DisableSecurityHub request accepted\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"equals\",\n      \"value\": \"DisableSecurityHub\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"securityhub.amazonaws.com\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"securityhub\"\n    ],\n    \"tactic\": [\n      \"TA0112\"\n    ],\n    \"other\": [\n      \"detection-disruption\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "015_security_hub_disabled",
+        "rule_kind": "signal",
+        "description": "Security Hub DisableSecurityHub request accepted",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "activity_name",
+            "op": "equals",
+            "value": "DisableSecurityHub"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "securityhub.amazonaws.com"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "securityhub"
+          ],
+          "tactic": [
+            "TA0112"
+          ],
+          "other": [
+            "detection-disruption"
+          ]
+        }
+      },
+      "native_document_sha256": "9247e8539258ff6e18c8323f9b1c6d0386f9b94d0fe67522a947dbac7c6cf954"
+    },
+    {
+      "rule_id": "016_secretsmanager_accessed",
+      "path": "cloudtrail/016_secretsmanager_accessed.json",
+      "source_version": 5,
+      "source_sha256": "460f8b5b87a6ffb107d7bccb2c4cf766f8db52864aed701f9cc333b686e65dae",
+      "source_json": "{\n  \"rule_id\": \"016_secretsmanager_accessed\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Secrets Manager GetSecretValue accepted; secret use or theft not established\",\n  \"enabled\": true,\n  \"severity\": \"MEDIUM\",\n  \"notify\": false,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"secretsmanager.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"equals\",\n      \"value\": \"GetSecretValue\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.secretId\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"secretsmanager\"\n    ],\n    \"tactic\": [\n      \"TA0006\"\n    ],\n    \"other\": [\n      \"credential-access\",\n      \"secret-read\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "016_secretsmanager_accessed",
+        "rule_kind": "signal",
+        "description": "Secrets Manager GetSecretValue accepted; secret use or theft not established",
+        "enabled": true,
+        "severity": "MEDIUM",
+        "notify": false,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "secretsmanager.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "equals",
+            "value": "GetSecretValue"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.secretId",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "secretsmanager"
+          ],
+          "tactic": [
+            "TA0006"
+          ],
+          "other": [
+            "credential-access",
+            "secret-read"
+          ]
+        }
+      },
+      "native_document_sha256": "2b73ab57d79e69a74983b144e57649db2410d2189620b3f50e7eaf33f07a91b7"
+    },
+    {
+      "rule_id": "017_ssm_parameter_accessed",
+      "path": "cloudtrail/017_ssm_parameter_accessed.json",
+      "source_version": 4,
+      "source_sha256": "643d5a4144eb480421346fa3845d4e3ab0a0cc7d71a992cdec383647d8f5a52c",
+      "source_json": "{\n  \"rule_id\": \"017_ssm_parameter_accessed\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"SSM parameter read with decryption requested; parameter type and use unverified\",\n  \"enabled\": true,\n  \"severity\": \"LOW\",\n  \"notify\": false,\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 4,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"ssm.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"GetParameter\",\n        \"GetParameters\",\n        \"GetParametersByPath\"\n      ]\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.withDecryption\",\n      \"op\": \"boolean_equals\",\n      \"value\": true\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"ssm\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"parameter-read\",\n      \"decryption-request\",\n      \"sensitive-api-review\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "017_ssm_parameter_accessed",
+        "rule_kind": "signal",
+        "description": "SSM parameter read with decryption requested; parameter type and use unverified",
+        "enabled": true,
+        "severity": "LOW",
+        "notify": false,
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 4,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "ssm.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "GetParameter",
+              "GetParameters",
+              "GetParametersByPath"
+            ]
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.withDecryption",
+            "op": "boolean_equals",
+            "value": true
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "ssm"
+          ],
+          "tactic": [],
+          "other": [
+            "parameter-read",
+            "decryption-request",
+            "sensitive-api-review"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "5c541a1f9243964c6e916dbd26c04961cb696a2882e1e56478312cf340ae88f7"
+    },
+    {
+      "rule_id": "018_s3_bucket_made_public",
+      "path": "cloudtrail/018_s3_bucket_made_public.json",
+      "source_version": 5,
+      "source_sha256": "df7261c83100b46bea738d4c5dfabc9c4614c3bb58dee2ae6ea750e3b59bb227",
+      "source_json": "{\n  \"rule_id\": \"018_s3_bucket_made_public\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"S3 bucket access-control configuration changed; public exposure not established\",\n  \"enabled\": true,\n  \"severity\": \"MEDIUM\",\n  \"notify\": false,\n  \"response_actions\": [],\n  \"playbook\": \"Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.\",\n  \"version\": 5,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"s3.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"PutBucketAcl\",\n        \"PutBucketPolicy\",\n        \"DeleteBucketPublicAccessBlock\",\n        \"DeletePublicAccessBlock\"\n      ]\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.bucketName\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"s3\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"data-leakage\",\n      \"bucket-permissions\",\n      \"configuration-review\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "018_s3_bucket_made_public",
+        "rule_kind": "signal",
+        "description": "S3 bucket access-control configuration changed; public exposure not established",
+        "enabled": true,
+        "severity": "MEDIUM",
+        "notify": false,
+        "response_actions": [],
+        "playbook": "Review the actor ARN/session, recipient account, event Region, request target, source IP, user agent, event ID/time and request outcome in raw_event. Compare approved change/provisioning workflows and customer context. This activity is not by itself proof of attacker intent or final resource state. Investigate and separately authorize any containment; this catalog version performs no automated response.",
+        "version": 5,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "s3.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "PutBucketAcl",
+              "PutBucketPolicy",
+              "DeleteBucketPublicAccessBlock",
+              "DeletePublicAccessBlock"
+            ]
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.bucketName",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "s3"
+          ],
+          "tactic": [],
+          "other": [
+            "data-leakage",
+            "bucket-permissions",
+            "configuration-review"
+          ]
+        }
+      },
+      "native_document_sha256": "3910352aa72756227d0d9c952480a4a6045fb4f50665fc77c7b173a570efac7b"
+    },
+    {
+      "rule_id": "024_guardduty_iam_credential_compromise",
+      "path": "guardduty/024_guardduty_iam_credential_compromise.json",
+      "source_version": 5,
+      "source_sha256": "2e614b9f6d95cf8305209f1d43e8e65375b3bbd5b057dbd532c7633a3494c450",
+      "source_json": "{\n  \"rule_id\": \"024_guardduty_iam_credential_compromise\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"GuardDuty IAM finding indicating active credential compromise or unauthorized use (Tor/malicious-IP callers, anomalous behavior, credential exfiltration, brute-forced console logins).\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.\",\n  \"version\": 5,\n  \"_sync_note\": \"If this rule's activity_name pattern changes, update 028_guardduty_catchall.json's matching not_matches condition -- see docs/detection-rules.md#keeping-this-in-sync.\",\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"guardduty\"\n    },\n    {\n      \"field\": \"severity\",\n      \"op\": \"in\",\n      \"value\": [\n        \"MEDIUM\",\n        \"HIGH\",\n        \"CRITICAL\"\n      ]\n    },\n    {\n      \"field\": \"gd_resource_type\",\n      \"op\": \"equals\",\n      \"value\": \"IAMUser\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"matches\",\n      \"value\": \"^(UnauthorizedAccess|CredentialAccess):IAMUser/(TorIPCaller|MaliciousIPCaller(\\\\.Custom)?|CompromisedCredentials|InstanceCredentialExfiltration\\\\.(InsideAWS|OutsideAWS)|ResourceCredentialExfiltration\\\\.(InsideAWS|OutsideAWS)|ConsoleLoginSuccess\\\\.B)$\"\n    },\n    {\n      \"field\": \"raw_event.detail.id\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.updatedAt\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.accountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.region\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"guardduty\",\n      \"iam\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"identity\",\n      \"credential-compromise\",\n      \"mixed-finding-family\",\n      \"vendor-finding\",\n      \"upstream-detection\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "024_guardduty_iam_credential_compromise",
+        "rule_kind": "signal",
+        "description": "GuardDuty IAM finding indicating active credential compromise or unauthorized use (Tor/malicious-IP callers, anomalous behavior, credential exfiltration, brute-forced console logins).",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.",
+        "version": 5,
+        "_sync_note": "If this rule's activity_name pattern changes, update 028_guardduty_catchall.json's matching not_matches condition -- see docs/detection-rules.md#keeping-this-in-sync.",
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "guardduty"
+          },
+          {
+            "field": "severity",
+            "op": "in",
+            "value": [
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          {
+            "field": "gd_resource_type",
+            "op": "equals",
+            "value": "IAMUser"
+          },
+          {
+            "field": "activity_name",
+            "op": "matches",
+            "value": "^(UnauthorizedAccess|CredentialAccess):IAMUser/(TorIPCaller|MaliciousIPCaller(\\.Custom)?|CompromisedCredentials|InstanceCredentialExfiltration\\.(InsideAWS|OutsideAWS)|ResourceCredentialExfiltration\\.(InsideAWS|OutsideAWS)|ConsoleLoginSuccess\\.B)$"
+          },
+          {
+            "field": "raw_event.detail.id",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.updatedAt",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.accountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.region",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "guardduty",
+            "iam"
+          ],
+          "tactic": [],
+          "other": [
+            "identity",
+            "credential-compromise",
+            "mixed-finding-family",
+            "vendor-finding",
+            "upstream-detection"
+          ]
+        }
+      },
+      "native_document_sha256": "5a0d40ed56a8673b8c65daea018a3f0bc9b4e7fc7e5fe7892c37091210485397"
+    },
+    {
+      "rule_id": "025_guardduty_ec2_backdoor_malware",
+      "path": "guardduty/025_guardduty_ec2_backdoor_malware.json",
+      "source_version": 5,
+      "source_sha256": "9714c3d499afa5de3fc3c6e1d1260579aa98b4732cd525309e7ef567f56ab9b9",
+      "source_json": "{\n  \"rule_id\": \"025_guardduty_ec2_backdoor_malware\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"GuardDuty EC2 finding indicating an instance is compromised: C&C/backdoor traffic, cryptocurrency mining, or Trojan activity (DNS- or VPC-flow-log-sourced). Deliberately excludes UnauthorizedAccess:EC2/* (brute-force/recon attempts, not confirmed compromise) -- isolating an instance on a mere attempt is a needless availability hit, left to the catch-all instead.\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.\",\n  \"version\": 5,\n  \"_sync_note\": \"If this rule's activity_name pattern changes, update 028_guardduty_catchall.json's matching not_matches condition -- see docs/detection-rules.md#keeping-this-in-sync.\",\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"guardduty\"\n    },\n    {\n      \"field\": \"severity\",\n      \"op\": \"in\",\n      \"value\": [\n        \"MEDIUM\",\n        \"HIGH\",\n        \"CRITICAL\"\n      ]\n    },\n    {\n      \"field\": \"gd_resource_type\",\n      \"op\": \"equals\",\n      \"value\": \"EC2\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"matches\",\n      \"value\": \"^(Backdoor|CryptoCurrency|Trojan):EC2/\"\n    },\n    {\n      \"field\": \"raw_event.detail.id\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.updatedAt\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.accountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.region\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"guardduty\",\n      \"ec2\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"malware\",\n      \"resource-hijacking\",\n      \"mixed-finding-family\",\n      \"vendor-finding\",\n      \"upstream-detection\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "025_guardduty_ec2_backdoor_malware",
+        "rule_kind": "signal",
+        "description": "GuardDuty EC2 finding indicating an instance is compromised: C&C/backdoor traffic, cryptocurrency mining, or Trojan activity (DNS- or VPC-flow-log-sourced). Deliberately excludes UnauthorizedAccess:EC2/* (brute-force/recon attempts, not confirmed compromise) -- isolating an instance on a mere attempt is a needless availability hit, left to the catch-all instead.",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.",
+        "version": 5,
+        "_sync_note": "If this rule's activity_name pattern changes, update 028_guardduty_catchall.json's matching not_matches condition -- see docs/detection-rules.md#keeping-this-in-sync.",
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "guardduty"
+          },
+          {
+            "field": "severity",
+            "op": "in",
+            "value": [
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          {
+            "field": "gd_resource_type",
+            "op": "equals",
+            "value": "EC2"
+          },
+          {
+            "field": "activity_name",
+            "op": "matches",
+            "value": "^(Backdoor|CryptoCurrency|Trojan):EC2/"
+          },
+          {
+            "field": "raw_event.detail.id",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.updatedAt",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.accountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.region",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "guardduty",
+            "ec2"
+          ],
+          "tactic": [],
+          "other": [
+            "malware",
+            "resource-hijacking",
+            "mixed-finding-family",
+            "vendor-finding",
+            "upstream-detection"
+          ]
+        }
+      },
+      "native_document_sha256": "b0cfe66e8653c7723a0188d3ad93982c601a5dac6d5933ebda990a175e944067"
+    },
+    {
+      "rule_id": "026_guardduty_s3_exposure_exfiltration",
+      "path": "guardduty/026_guardduty_s3_exposure_exfiltration.json",
+      "source_version": 5,
+      "source_sha256": "bcf1f44005708201aa4cadfdf020c1d1b128e892e98ed32fe8fa305e1d8f26d5",
+      "source_json": "{\n  \"rule_id\": \"026_guardduty_s3_exposure_exfiltration\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"GuardDuty S3 finding indicating public exposure or active exfiltration of bucket data. Excludes the Low-severity config-drift findings (AccountBlockPublicAccessDisabled/BucketBlockPublicAccessDisabled) and Discovery:S3/* (recon, not exposure/exfiltration) -- left to the catch-all instead.\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.\",\n  \"version\": 5,\n  \"_sync_note\": \"If this rule's activity_name pattern changes, update 028_guardduty_catchall.json's matching not_matches condition -- see docs/detection-rules.md#keeping-this-in-sync.\",\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"guardduty\"\n    },\n    {\n      \"field\": \"severity\",\n      \"op\": \"in\",\n      \"value\": [\n        \"MEDIUM\",\n        \"HIGH\",\n        \"CRITICAL\"\n      ]\n    },\n    {\n      \"field\": \"gd_resource_type\",\n      \"op\": \"equals\",\n      \"value\": \"S3\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"matches\",\n      \"value\": \"^(Policy|Exfiltration):S3/(BucketAnonymousAccessGranted|BucketPublicAccessGranted|AnomalousBehavior|MaliciousIPCaller)$\"\n    },\n    {\n      \"field\": \"raw_event.detail.id\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.updatedAt\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.accountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.region\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"guardduty\",\n      \"s3\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"data-leakage\",\n      \"exfiltration-investigation\",\n      \"mixed-finding-family\",\n      \"vendor-finding\",\n      \"upstream-detection\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "026_guardduty_s3_exposure_exfiltration",
+        "rule_kind": "signal",
+        "description": "GuardDuty S3 finding indicating public exposure or active exfiltration of bucket data. Excludes the Low-severity config-drift findings (AccountBlockPublicAccessDisabled/BucketBlockPublicAccessDisabled) and Discovery:S3/* (recon, not exposure/exfiltration) -- left to the catch-all instead.",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.",
+        "version": 5,
+        "_sync_note": "If this rule's activity_name pattern changes, update 028_guardduty_catchall.json's matching not_matches condition -- see docs/detection-rules.md#keeping-this-in-sync.",
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "guardduty"
+          },
+          {
+            "field": "severity",
+            "op": "in",
+            "value": [
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          {
+            "field": "gd_resource_type",
+            "op": "equals",
+            "value": "S3"
+          },
+          {
+            "field": "activity_name",
+            "op": "matches",
+            "value": "^(Policy|Exfiltration):S3/(BucketAnonymousAccessGranted|BucketPublicAccessGranted|AnomalousBehavior|MaliciousIPCaller)$"
+          },
+          {
+            "field": "raw_event.detail.id",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.updatedAt",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.accountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.region",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "guardduty",
+            "s3"
+          ],
+          "tactic": [],
+          "other": [
+            "data-leakage",
+            "exfiltration-investigation",
+            "mixed-finding-family",
+            "vendor-finding",
+            "upstream-detection"
+          ]
+        }
+      },
+      "native_document_sha256": "0ce46c84243c87782d4ad0b86249103061412e84e33145dcfeddd1a1ae5ceb53"
+    },
+    {
+      "rule_id": "027_guardduty_attack_sequence",
+      "path": "guardduty/027_guardduty_attack_sequence.json",
+      "source_version": 4,
+      "source_sha256": "95913b96a9041ce3ecb3ee165dc568570a9b2390e3f0ea722eb0391e0daae91b",
+      "source_json": "{\n  \"rule_id\": \"027_guardduty_attack_sequence\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"GuardDuty Attack Sequence finding -- AWS's own multi-signal correlation output, indicating an in-progress or recently-completed attack across multiple resources. Always Critical severity by GuardDuty's own design.\",\n  \"enabled\": true,\n  \"severity\": \"CRITICAL\",\n  \"notify\": true,\n  \"playbook\": \"This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.\",\n  \"version\": 4,\n  \"_sync_note\": \"If this rule's activity_name pattern changes, update 028_guardduty_catchall.json's matching not_prefix condition -- see docs/detection-rules.md#keeping-this-in-sync.\",\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"guardduty\"\n    },\n    {\n      \"field\": \"severity\",\n      \"op\": \"in\",\n      \"value\": [\n        \"MEDIUM\",\n        \"HIGH\",\n        \"CRITICAL\"\n      ]\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"prefix\",\n      \"value\": \"AttackSequence:\"\n    },\n    {\n      \"field\": \"raw_event.detail.id\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.updatedAt\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.accountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.region\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"guardduty\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"attack-sequence\",\n      \"multiple-tactics\",\n      \"vendor-finding\",\n      \"upstream-detection\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "027_guardduty_attack_sequence",
+        "rule_kind": "signal",
+        "description": "GuardDuty Attack Sequence finding -- AWS's own multi-signal correlation output, indicating an in-progress or recently-completed attack across multiple resources. Always Critical severity by GuardDuty's own design.",
+        "enabled": true,
+        "severity": "CRITICAL",
+        "notify": true,
+        "playbook": "This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.",
+        "version": 4,
+        "_sync_note": "If this rule's activity_name pattern changes, update 028_guardduty_catchall.json's matching not_prefix condition -- see docs/detection-rules.md#keeping-this-in-sync.",
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "guardduty"
+          },
+          {
+            "field": "severity",
+            "op": "in",
+            "value": [
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          {
+            "field": "activity_name",
+            "op": "prefix",
+            "value": "AttackSequence:"
+          },
+          {
+            "field": "raw_event.detail.id",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.updatedAt",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.accountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.region",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "guardduty"
+          ],
+          "tactic": [],
+          "other": [
+            "attack-sequence",
+            "multiple-tactics",
+            "vendor-finding",
+            "upstream-detection"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "e093e6d44d43034a429619017872ba88d638ebdf5a6e5c3271245606def03148"
+    },
+    {
+      "rule_id": "028_guardduty_catchall",
+      "path": "guardduty/028_guardduty_catchall.json",
+      "source_version": 4,
+      "source_sha256": "bb5a70b3cdfa8c9ee71de40b4f020f52e3749f2e6468b5121967d2b83495eaec",
+      "source_json": "{\n  \"rule_id\": \"028_guardduty_catchall\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"description\": \"Catch-all for GuardDuty findings at Medium/High/Critical severity not already covered by a curated rule (024-027). Visibility only, no automated response. MUST be updated whenever a new curated GuardDuty rule is added -- see 'Keeping this in sync' in docs/detection-rules.md, or the new finding type will double-fire (one signal from the curated rule, one from here).\",\n  \"enabled\": true,\n  \"severity\": \"MEDIUM\",\n  \"notify\": true,\n  \"playbook\": \"This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.\",\n  \"version\": 4,\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"guardduty\"\n    },\n    {\n      \"field\": \"severity\",\n      \"op\": \"in\",\n      \"value\": [\n        \"MEDIUM\",\n        \"HIGH\",\n        \"CRITICAL\"\n      ]\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"not_matches\",\n      \"value\": \"^(UnauthorizedAccess|CredentialAccess):IAMUser/(TorIPCaller|MaliciousIPCaller(\\\\.Custom)?|CompromisedCredentials|InstanceCredentialExfiltration\\\\.(InsideAWS|OutsideAWS)|ResourceCredentialExfiltration\\\\.(InsideAWS|OutsideAWS)|ConsoleLoginSuccess\\\\.B)$\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"not_matches\",\n      \"value\": \"^(Backdoor|CryptoCurrency|Trojan):EC2/\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"not_matches\",\n      \"value\": \"^(Policy|Exfiltration):S3/(BucketAnonymousAccessGranted|BucketPublicAccessGranted|AnomalousBehavior|MaliciousIPCaller)$\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"not_prefix\",\n      \"value\": \"AttackSequence:\"\n    },\n    {\n      \"field\": \"raw_event.detail.id\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.updatedAt\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.accountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.region\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"guardduty\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"catch-all\",\n      \"multiple-tactics\",\n      \"vendor-finding\",\n      \"upstream-detection\"\n    ]\n  },\n  \"response_actions\": []\n}\n",
+      "document": {
+        "rule_id": "028_guardduty_catchall",
+        "rule_kind": "signal",
+        "description": "Catch-all for GuardDuty findings at Medium/High/Critical severity not already covered by a curated rule (024-027). Visibility only, no automated response. MUST be updated whenever a new curated GuardDuty rule is added -- see 'Keeping this in sync' in docs/detection-rules.md, or the new finding type will double-fire (one signal from the curated rule, one from here).",
+        "enabled": true,
+        "severity": "MEDIUM",
+        "notify": true,
+        "playbook": "This is a forwarded GuardDuty finding, not an independent OpenCDR behavioral analytic. Review original finding type, account/Region, affected resources, source IP and provider evidence. A principalId is not an ARN. Separately authorize any response; no automated action is attached.",
+        "version": 4,
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "guardduty"
+          },
+          {
+            "field": "severity",
+            "op": "in",
+            "value": [
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ]
+          },
+          {
+            "field": "activity_name",
+            "op": "not_matches",
+            "value": "^(UnauthorizedAccess|CredentialAccess):IAMUser/(TorIPCaller|MaliciousIPCaller(\\.Custom)?|CompromisedCredentials|InstanceCredentialExfiltration\\.(InsideAWS|OutsideAWS)|ResourceCredentialExfiltration\\.(InsideAWS|OutsideAWS)|ConsoleLoginSuccess\\.B)$"
+          },
+          {
+            "field": "activity_name",
+            "op": "not_matches",
+            "value": "^(Backdoor|CryptoCurrency|Trojan):EC2/"
+          },
+          {
+            "field": "activity_name",
+            "op": "not_matches",
+            "value": "^(Policy|Exfiltration):S3/(BucketAnonymousAccessGranted|BucketPublicAccessGranted|AnomalousBehavior|MaliciousIPCaller)$"
+          },
+          {
+            "field": "activity_name",
+            "op": "not_prefix",
+            "value": "AttackSequence:"
+          },
+          {
+            "field": "raw_event.detail.id",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.updatedAt",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.accountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.region",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "guardduty"
+          ],
+          "tactic": [],
+          "other": [
+            "catch-all",
+            "multiple-tactics",
+            "vendor-finding",
+            "upstream-detection"
+          ]
+        },
+        "response_actions": []
+      },
+      "native_document_sha256": "3e006ada5f294f01fa52d85a5a780c7c56209301b7487824462d80ee4eebb0e8"
+    },
+    {
+      "rule_id": "031_rds_snapshot_public_restore",
+      "path": "cloudtrail/031_rds_snapshot_public_restore.json",
+      "source_version": 4,
+      "source_sha256": "f47d1291664a6d79645f932297847bad8c3077ae18e77e43e80735124712df0d",
+      "source_json": "{\n  \"rule_id\": \"031_rds_snapshot_public_restore\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"version\": 4,\n  \"description\": \"RDS DB or cluster snapshot granted public restore permissions. Exposure does not prove data was copied.\",\n  \"enabled\": true,\n  \"severity\": \"HIGH\",\n  \"notify\": true,\n  \"response_actions\": [],\n  \"playbook\": \"Verify current snapshot restore permissions and source event success. Remove public sharing only after reviewing backup and recovery dependencies. Inspect snapshot contents, sharing history and subsequent copies; do not claim confirmed theft from a permission change alone.\",\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"rds.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"ModifyDBSnapshotAttribute\",\n        \"ModifyDBClusterSnapshotAttribute\"\n      ]\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.attributeName\",\n      \"op\": \"equals\",\n      \"value\": \"restore\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.valuesToAdd\",\n      \"op\": \"array_contains\",\n      \"value\": \"all\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"rds\"\n    ],\n    \"tactic\": [\n      \"TA0010\"\n    ],\n    \"other\": [\n      \"data-leakage\",\n      \"public-exposure\",\n      \"snapshot-sharing\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "031_rds_snapshot_public_restore",
+        "rule_kind": "signal",
+        "version": 4,
+        "description": "RDS DB or cluster snapshot granted public restore permissions. Exposure does not prove data was copied.",
+        "enabled": true,
+        "severity": "HIGH",
+        "notify": true,
+        "response_actions": [],
+        "playbook": "Verify current snapshot restore permissions and source event success. Remove public sharing only after reviewing backup and recovery dependencies. Inspect snapshot contents, sharing history and subsequent copies; do not claim confirmed theft from a permission change alone.",
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "rds.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "ModifyDBSnapshotAttribute",
+              "ModifyDBClusterSnapshotAttribute"
+            ]
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.attributeName",
+            "op": "equals",
+            "value": "restore"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.valuesToAdd",
+            "op": "array_contains",
+            "value": "all"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "rds"
+          ],
+          "tactic": [
+            "TA0010"
+          ],
+          "other": [
+            "data-leakage",
+            "public-exposure",
+            "snapshot-sharing"
+          ]
+        }
+      },
+      "native_document_sha256": "3a119a4c686b6b4139d93c37c4d87287494238fb94ba06f59b4de2f04c0bed07"
+    },
+    {
+      "rule_id": "033_rds_export_requested",
+      "path": "cloudtrail/033_rds_export_requested.json",
+      "source_version": 4,
+      "source_sha256": "ffd58306519a087e651f4ac923af0705fd64050393789d099cef4f330a681da9",
+      "source_json": "{\n  \"rule_id\": \"033_rds_export_requested\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"version\": 4,\n  \"description\": \"RDS snapshot or cluster export to S3 requested successfully. Request acceptance does not establish export completion or external access.\",\n  \"enabled\": true,\n  \"severity\": \"LOW\",\n  \"notify\": false,\n  \"response_actions\": [],\n  \"playbook\": \"Review sourceArn, s3BucketName, s3Prefix, iamRoleArn, kmsKeyId, exportOnly and export task identifier. Compare destination ownership and prefix with approved exports. Check export task completion and S3 object access separately. Tune approved destinations and roles together; avoid suppressing a role across all destinations.\",\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"rds.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"StartExportTask\"\n      ]\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.sourceArn\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.s3BucketName\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"rds\",\n      \"s3\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"data-leakage\",\n      \"export-initiation\",\n      \"destination-review\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "033_rds_export_requested",
+        "rule_kind": "signal",
+        "version": 4,
+        "description": "RDS snapshot or cluster export to S3 requested successfully. Request acceptance does not establish export completion or external access.",
+        "enabled": true,
+        "severity": "LOW",
+        "notify": false,
+        "response_actions": [],
+        "playbook": "Review sourceArn, s3BucketName, s3Prefix, iamRoleArn, kmsKeyId, exportOnly and export task identifier. Compare destination ownership and prefix with approved exports. Check export task completion and S3 object access separately. Tune approved destinations and roles together; avoid suppressing a role across all destinations.",
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "rds.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "StartExportTask"
+            ]
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.sourceArn",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.s3BucketName",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "rds",
+            "s3"
+          ],
+          "tactic": [],
+          "other": [
+            "data-leakage",
+            "export-initiation",
+            "destination-review"
+          ]
+        }
+      },
+      "native_document_sha256": "53b50d693f337602d74b09b08c1280f123ddc1163829c9253f70e770fc341eb6"
+    },
+    {
+      "rule_id": "034_dynamodb_export_requested",
+      "path": "cloudtrail/034_dynamodb_export_requested.json",
+      "source_version": 4,
+      "source_sha256": "925288f70a783dc62540695e999680ae8bbada31aefbebf41fc498fbee097d9d",
+      "source_json": "{\n  \"rule_id\": \"034_dynamodb_export_requested\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"version\": 4,\n  \"description\": \"DynamoDB point-in-time export to S3 requested successfully. Includes full and incremental exports; not proof of completed exfiltration.\",\n  \"enabled\": true,\n  \"severity\": \"LOW\",\n  \"notify\": false,\n  \"response_actions\": [],\n  \"playbook\": \"Review tableArn, s3Bucket, s3BucketOwner, s3Prefix, exportType and response export ARN. Resolve destination ownership when not reported. Compare with approved analytics and backup exports, then verify task completion and destination reads. Requires DynamoDB events to reach the processor.\",\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"dynamodb.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"ExportTableToPointInTime\"\n      ]\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.tableArn\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.s3Bucket\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"dynamodb\",\n      \"s3\"\n    ],\n    \"tactic\": [],\n    \"other\": [\n      \"data-leakage\",\n      \"export-initiation\",\n      \"destination-review\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "034_dynamodb_export_requested",
+        "rule_kind": "signal",
+        "version": 4,
+        "description": "DynamoDB point-in-time export to S3 requested successfully. Includes full and incremental exports; not proof of completed exfiltration.",
+        "enabled": true,
+        "severity": "LOW",
+        "notify": false,
+        "response_actions": [],
+        "playbook": "Review tableArn, s3Bucket, s3BucketOwner, s3Prefix, exportType and response export ARN. Resolve destination ownership when not reported. Compare with approved analytics and backup exports, then verify task completion and destination reads. Requires DynamoDB events to reach the processor.",
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "dynamodb.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "ExportTableToPointInTime"
+            ]
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.tableArn",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.s3Bucket",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "dynamodb",
+            "s3"
+          ],
+          "tactic": [],
+          "other": [
+            "data-leakage",
+            "export-initiation",
+            "destination-review"
+          ]
+        }
+      },
+      "native_document_sha256": "08a6ad85d842cf1709963ea620f7b150d9661dfff8c6de91bcecc976cce4fe03"
+    },
+    {
+      "rule_id": "035_dynamodb_scan_observed",
+      "path": "cloudtrail/035_dynamodb_scan_observed.json",
+      "source_version": 4,
+      "source_sha256": "09f862687a4f3faae078e286505c1cc5815a81b27d696fcc0631bfcbf9108e61",
+      "source_json": "{\n  \"rule_id\": \"035_dynamodb_scan_observed\",\n  \"rule_kind\": \"signal\",\n  \"created_by\": \"opencdr\",\n  \"version\": 4,\n  \"description\": \"Successful DynamoDB Scan of a named table. Low-confidence read signal for sensitive-table monitoring, not evidence of bulk bytes or data theft.\",\n  \"enabled\": true,\n  \"severity\": \"LOW\",\n  \"notify\": false,\n  \"response_actions\": [],\n  \"playbook\": \"Requires explicitly enabled CloudTrail DynamoDB table data events and verified forwarding. Scope to sensitive tableName values before enabling. Review actor/session, source IP, segment/totalSegments, pagination and limit. Legitimate ETL, backup and application scans are common. API call count is not rows returned or bytes transferred; correlate manually with workload context.\",\n  \"conditions\": [\n    {\n      \"field\": \"source\",\n      \"op\": \"equals\",\n      \"value\": \"cloudtrail\"\n    },\n    {\n      \"field\": \"api.service\",\n      \"op\": \"equals\",\n      \"value\": \"dynamodb.amazonaws.com\"\n    },\n    {\n      \"field\": \"activity_name\",\n      \"op\": \"in\",\n      \"value\": [\n        \"Scan\"\n      ]\n    },\n    {\n      \"field\": \"raw_event.detail.eventCategory\",\n      \"op\": \"equals\",\n      \"value\": \"Data\"\n    },\n    {\n      \"field\": \"api.error_code\",\n      \"op\": \"not_exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.requestParameters.tableName\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"actor.arn\",\n      \"op\": \"exists\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventID\",\n      \"op\": \"matches\",\n      \"value\": \"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.eventTime\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$\"\n    },\n    {\n      \"field\": \"raw_event.detail.recipientAccountId\",\n      \"op\": \"matches\",\n      \"value\": \"^[0-9]{12}$\"\n    },\n    {\n      \"field\": \"raw_event.detail.awsRegion\",\n      \"op\": \"matches\",\n      \"value\": \"^[a-z]{2}(?:-[a-z]+)+-[0-9]+$\"\n    }\n  ],\n  \"tags\": {\n    \"cloud\": [\n      \"aws\"\n    ],\n    \"service\": [\n      \"dynamodb\"\n    ],\n    \"tactic\": [\n      \"TA0009\"\n    ],\n    \"other\": [\n      \"data-leakage\",\n      \"data-access\",\n      \"scan\",\n      \"data-events-required\"\n    ]\n  }\n}\n",
+      "document": {
+        "rule_id": "035_dynamodb_scan_observed",
+        "rule_kind": "signal",
+        "version": 4,
+        "description": "Successful DynamoDB Scan of a named table. Low-confidence read signal for sensitive-table monitoring, not evidence of bulk bytes or data theft.",
+        "enabled": true,
+        "severity": "LOW",
+        "notify": false,
+        "response_actions": [],
+        "playbook": "Requires explicitly enabled CloudTrail DynamoDB table data events and verified forwarding. Scope to sensitive tableName values before enabling. Review actor/session, source IP, segment/totalSegments, pagination and limit. Legitimate ETL, backup and application scans are common. API call count is not rows returned or bytes transferred; correlate manually with workload context.",
+        "conditions": [
+          {
+            "field": "source",
+            "op": "equals",
+            "value": "cloudtrail"
+          },
+          {
+            "field": "api.service",
+            "op": "equals",
+            "value": "dynamodb.amazonaws.com"
+          },
+          {
+            "field": "activity_name",
+            "op": "in",
+            "value": [
+              "Scan"
+            ]
+          },
+          {
+            "field": "raw_event.detail.eventCategory",
+            "op": "equals",
+            "value": "Data"
+          },
+          {
+            "field": "api.error_code",
+            "op": "not_exists"
+          },
+          {
+            "field": "raw_event.detail.requestParameters.tableName",
+            "op": "exists"
+          },
+          {
+            "field": "actor.arn",
+            "op": "exists"
+          },
+          {
+            "field": "raw_event.detail.eventID",
+            "op": "matches",
+            "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+          },
+          {
+            "field": "raw_event.detail.eventTime",
+            "op": "matches",
+            "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+          },
+          {
+            "field": "raw_event.detail.recipientAccountId",
+            "op": "matches",
+            "value": "^[0-9]{12}$"
+          },
+          {
+            "field": "raw_event.detail.awsRegion",
+            "op": "matches",
+            "value": "^[a-z]{2}(?:-[a-z]+)+-[0-9]+$"
+          }
+        ],
+        "tags": {
+          "cloud": [
+            "aws"
+          ],
+          "service": [
+            "dynamodb"
+          ],
+          "tactic": [
+            "TA0009"
+          ],
+          "other": [
+            "data-leakage",
+            "data-access",
+            "scan",
+            "data-events-required"
+          ]
+        }
+      },
+      "native_document_sha256": "744455618c496a1405d305089165ce6f6d0bc0312ba93364e95e00ce79e693a4"
+    }
+  ],
+  "sha256": "727b56e75bd75b2c7be9417d6de29f4e5f75a6311116e2ab415979b8278527b6"
+}
