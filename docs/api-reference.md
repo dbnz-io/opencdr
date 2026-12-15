@@ -190,6 +190,25 @@ Rule, list, and settings writes are read-modify-write operations. Rules/settings
 
 Every mutation also stamps `updated_by` from the **server-authenticated API-key id**, never from the request body — a client (or LLM) cannot forge who made a change. A body-supplied `updated_by` is discarded. `POST .../rollback` records the same server-side actor plus an optional `reason` and `interface` tag on the action's audit fields.
 
+### Reviewed notifications
+
+Use the direct IAM administrator endpoint and verify the Core identity.
+See [Notifications](notifications.md) for channel configuration and
+[OpenAPI](../openapi.yml) for request schemas.
+
+| Method | Path | Effect |
+| --- | --- | --- |
+| GET | /notifications | Read the current settings revision, channel filters and latest test status. |
+| POST | /notifications/setup | Stage encrypted credentials and propose a settings change. |
+| POST | /notifications/remove | Propose disconnecting one managed channel. |
+| POST | /notifications/test | Attempt one synthetic delivery for the selected channel and revision. |
+
+Retain the original request ID and approval ID. The setup and removal
+operations return a pending review. They use the normal owner decision and
+execution endpoints. A revision conflict requires checking the original
+settings before proposing another change. Enforcement blocks direct writes
+to the older settings routes.
+
 ### Settings
 
 | Method | Path | Notes |

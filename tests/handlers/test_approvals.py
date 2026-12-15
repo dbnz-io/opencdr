@@ -27,10 +27,20 @@ def grant_body():
 
 def test_core_review_registry_is_authenticated_and_owner_scoped(case_api):
     route = "/review-grants/" + ACTOR
-    code, result = case_api("administrator", "PUT", route, grant_body())
+    original = grant_body()
+    code, result = case_api("administrator", "PUT", route, original)
     assert code == 200, result
     assert result["grant"]["updated_by"] == ACTOR
-    assert case_api("administrator", "PUT", route, grant_body())[1]["idempotent"]
+    assert result["idempotent"] is False
+    # The expiry is part of the request digest. Retry with the original timestamp.
+    code, replay = case_api("administrator", "PUT", route, original)
+    assert code == 200, replay
+    assert replay["idempotent"] is True
+    assert replay["grant"] == result["grant"]
+
+    changed = {**original["grant"], "expires_at": original["grant"]["expires_at"] + 1}
+    code, conflict = case_api("administrator", "PUT", route, {**original, "grant": changed})
+    assert code == 409, conflict
     body = grant_body()
     body["grant"]["target_ids"] = ["outside"]
     assert case_api("administrator", "PUT", route, body)[0] == 403

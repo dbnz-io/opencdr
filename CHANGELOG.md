@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Reviewed notification setup, listing, removal and synthetic delivery tests
+  for standalone Core. Managed destinations support Slack, Discord, SNS,
+  Security Hub, Jira and custom HTTPS webhooks with per-channel severities.
+
 ### Security
 - Stopped returning unexpected exception details from the management API,
   removed response bodies and API-key names from operator CLI output, validated

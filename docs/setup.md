@@ -66,21 +66,12 @@ folder contains examples for both matchers and every supported value type.
 
 **⚠️ Automated response can take real, destructive action.** Rules load with `response_module` and `response_actions` stripped by default. Verify `DREDGE_DRY_RUN=true` before testing. Pass `--with-response-modules` and choose live execution only once you've reviewed [Response modules](incident-response.md#response-modules) and actually want them armed.
 
-## 4. Configure at least one notification channel
+## 4. Optional notifications
 
-Without this, detections happen but nothing tells you. Fastest path — the interactive wizard does steps 3 and 4 together:
-
-```bash
-"${DEPLOY[@]}" manage setup
-```
-
-Or configure channels individually:
-
-```bash
-"${DEPLOY[@]}" manage settings set --slack-webhook https://hooks.slack.com/services/...
-```
-
-Full channel-by-channel detail (Discord, email, Security Hub, Jira, custom webhook): [Notifications](notifications.md).
+Run `ocdr notifications setup` on a compatible installer and runtime.
+Select one destination, review the change and confirm delivery with
+`ocdr notifications test`. See [Notifications](notifications.md) for
+supported destinations, access and test side effects.
 
 ## 5. Set up alarm delivery (operational health, separate from security alerts)
 

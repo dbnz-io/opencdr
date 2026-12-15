@@ -42,12 +42,21 @@ class DeliveryState:
         self.table = boto3.resource("dynamodb").Table(name) if name else None
 
     @contextmanager
-    def delivery(self, identity: str, destination: str, *, replay: bool = True):
+    def delivery(
+        self,
+        identity: str,
+        destination: str,
+        *,
+        replay: bool = True,
+        expire_completed: bool = False,
+    ):
         """Notification leases can expire; destructive-action claims cannot.
 
         External effects and DynamoDB cannot commit atomically. A notification
         can repeat after an ambiguous timeout; an IR action must never repeat
-        automatically after such an outcome.
+        automatically after such an outcome. Managed notification sends
+        can retain an uncertain claim indefinitely and expire a successful
+        receipt using the normal retention period.
         """
         if self.table is None:
             if os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
@@ -102,15 +111,20 @@ class DeliveryState:
             raise
         else:
             try:
+                update = "SET #s = :done"
+                values: dict[str, str | int] = {":done": "DONE", ":token": token}
+                if expire_completed:
+                    update += ", expires_at = :expires"
+                    values[":expires"] = ttl_expires_at()
                 self.table.update_item(
                     Key={"delivery_key": key},
-                    UpdateExpression="SET #s = :done",
+                    UpdateExpression=update,
                     ConditionExpression="#t = :token",
                     ExpressionAttributeNames={"#s": "status", "#t": "token"},
-                    ExpressionAttributeValues={":done": "DONE", ":token": token},
+                    ExpressionAttributeValues=values,
                 )
             except Exception:
-                if replay:
+                if replay or expire_completed:
                     raise
                 # The permanent claim already prevents replay. Let responder
                 # retain its action-result log and rollback record even when

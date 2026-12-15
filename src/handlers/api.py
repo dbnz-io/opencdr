@@ -515,7 +515,27 @@ def _dispatch(event, context):
                 )
             except CaseError as error:
                 return _response(error.status, {"code": error.code})
-        if path in {"/detection-packages", "/detection-packages/setup"}:
+        if path == "/notifications" or path.startswith("/notifications/"):
+            from .notifications import handle
+
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event),
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+                {
+                    "account_id": DEPLOYMENT_ACCOUNT_ID,
+                    "home_region": DEPLOYMENT_HOME_REGION,
+                    "stage": DEPLOYMENT_STAGE,
+                },
+            )
+            return _response(code, payload, compact=True)
+        if path in {
+            "/detection-packages",
+            "/detection-packages/setup",
+            "/detection-packages/change-setup",
+        }:
             from .detection_packages import handle
 
             code, payload = handle(
@@ -825,6 +845,16 @@ def _dispatch(event, context):
                         "immutable_rule_releases": True,
                         "reusable_detection_lists": True,
                         "runtime_rule_verification": True,
+                        "rule_changes": "1.0.0"
+                        if os.getenv("CASE_TABLE_NAME")
+                        and os.getenv("OPENCDR_REVIEW_ENFORCEMENT") == "true"
+                        and os.getenv("OPENCDR_REVISION_TRACKING") == "true"
+                        and access_mode() == "administrator"
+                        else False,
+                        "notifications": "1.0.0"
+                        if os.getenv("NOTIFICATION_TEST_FUNCTION")
+                        and os.getenv("OPENCDR_REVIEW_ENFORCEMENT") == "true"
+                        else False,
                         "detection_engineering_evidence": "1.0.0",
                         "ir_role_revision_guards": True,
                         "reviewed_rule_releases": True,
@@ -1176,15 +1206,20 @@ def _get_path(event: dict) -> str:
 
 def _required_scope_for(method: str, path: str) -> str | None:
     """Which scope a route needs, or None if any valid key may call it."""
+    if path == "/notifications" or path.startswith("/notifications/"):
+        return "read" if method == "GET" else "settings"
     if path in {"/configuration/inventory", "/configuration/ownership", "/configuration/flags"}:
         return "read" if method == "GET" else "settings"
     if path in ("/status", "/help"):
         return None
     if path == "/review-policy" or path.startswith("/review-grants/"):
         return "read" if method == "GET" else "ir_roles"
-    if path in {"/reviews", "/detection-packages", "/detection-packages/setup"} or path.startswith(
-        "/reviews/"
-    ):
+    if path in {
+        "/reviews",
+        "/detection-packages",
+        "/detection-packages/setup",
+        "/detection-packages/change-setup",
+    } or path.startswith("/reviews/"):
         return "read" if method == "GET" else "rules"
     if path.startswith("/library/"):
         return "read" if method == "GET" else "rules"
@@ -2940,6 +2975,9 @@ def _redact_settings(item: dict) -> dict:
         name: dict(cfg) if isinstance(cfg, dict) else cfg for name, cfg in channels.items()
     }
 
+    for cfg in new_channels.values():
+        if isinstance(cfg, dict) and "destination_ref" in cfg:
+            cfg["destination_ref"] = _REDACTED
     for channel_name, field_name in SECRET_CHANNEL_FIELDS:
         cfg = new_channels.get(channel_name)
         if isinstance(cfg, dict) and field_name in cfg:
@@ -3125,6 +3163,14 @@ def _normalize_settings_payload(
             raise ValueError(f"channels.{name} must be an object")
         if "enabled" in ch and not isinstance(ch["enabled"], bool):
             raise ValueError(f"channels.{name}.enabled must be boolean")
+
+    for name, cfg in channels.items():
+        if isinstance(cfg, dict) and "destination_ref" in cfg:
+            from ..notifier.managed import validate_channel
+
+            if setting_id != "global":
+                raise ValueError("Notification destinations require global settings")
+            validate_channel({"stage": DEPLOYMENT_STAGE}, name, cfg)
 
     data["channels"] = channels
     _resolve_redacted_secrets(data, setting_id=setting_id)
@@ -3748,6 +3794,22 @@ def _help_payload() -> dict:
             "/rule-releases/apply": {
                 "methods": ["POST"],
                 "notes": "Idempotent revision-guarded apply; lists precede dependent rules.",
+            },
+            "/notifications": {
+                "methods": ["GET"],
+                "notes": "Direct IAM administrator. Lists reviewed channels and current revision. No credentials.",
+            },
+            "/notifications/setup": {
+                "methods": ["POST"],
+                "notes": "Prepare a reviewed channel change with a staged SecureString. Approval and execution remain separate.",
+            },
+            "/notifications/remove": {
+                "methods": ["POST"],
+                "notes": "Propose removing one channel from future delivery.",
+            },
+            "/notifications/test": {
+                "methods": ["POST"],
+                "notes": "Attempt one synthetic test for an existing destination. Check the receipt on a lost response.",
             },
             "/settings": {
                 "methods": ["GET", "POST"],

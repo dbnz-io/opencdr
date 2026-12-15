@@ -20,7 +20,7 @@ from ..infra.aws_handler import AwsHandler
 from ..infra.delivery_state import AlreadyDelivered, DeliveryState, delivery_id
 from ..infra.logger import Logger
 from ..infra.xray_setup import patch_boto3
-from ..notifier import egress_policy
+from ..notifier import egress_policy, managed
 
 patch_boto3()
 
@@ -168,7 +168,14 @@ def load_global_settings(*, aws: AwsHandler, logger: Logger) -> dict[str, Any]:
     global _cached_settings, _cached_settings_loaded_at
 
     now = time.time()
-    if _cached_settings is not None and (now - _cached_settings_loaded_at) < SETTINGS_TTL_SECONDS:
+    if (
+        _cached_settings is not None
+        and (now - _cached_settings_loaded_at) < SETTINGS_TTL_SECONDS
+        and not any(
+            _safe_dict(value).get("destination_ref")
+            for value in _safe_dict(_cached_settings.get("channels")).values()
+        )
+    ):
         return _cached_settings
 
     # Safe defaults
@@ -947,6 +954,26 @@ _VALID_CHANNELS = ("slack", "discord", "email", "securityhub", "jira", "webhook"
 
 
 def _route_channels(item: dict[str, Any], settings: dict[str, Any]) -> list[str]:
+    """Wizard severity filters always apply, including when a routing override exists."""
+    selected = _routing_candidates(item, settings)
+    channels = _safe_dict(settings.get("channels"))
+    severity = _s(item.get("severity", "")).upper()
+    if severity == "INFO":
+        severity = "INFORMATIONAL"
+    allowed = []
+    for name in selected:
+        cfg = _safe_dict(channels.get(name))
+        if "destination_ref" in cfg and not (
+            cfg.get("enabled") is True
+            and severity in managed.SEVERITIES
+            and severity in _safe_list(cfg.get("severities"))
+        ):
+            continue
+        allowed.append(name)
+    return allowed
+
+
+def _routing_candidates(item: dict[str, Any], settings: dict[str, Any]) -> list[str]:
     """
     Returns a list of channels to send to.
 
@@ -1015,6 +1042,9 @@ def _route_channels(item: dict[str, Any], settings: dict[str, Any]) -> list[str]
         out.append("jira")
     if bool(webhook.get("enabled")) and _safe_list(webhook.get("targets")):
         out.append("webhook")
+    for name in managed.CHANNELS:
+        if name not in out and _safe_dict(chs.get(name)).get("destination_ref"):
+            out.append(name)
     return out
 
 
@@ -1050,6 +1080,56 @@ def _guardduty_should_notify(item: dict[str, Any], settings: dict[str, Any]) -> 
 # ----------------------------
 
 
+def _owner():
+    return {
+        "stage": os.getenv("STAGE", "dev"),
+        "account_id": os.getenv("OPENCDR_ACCOUNT_ID", ""),
+        "home_region": os.getenv("OPENCDR_HOME_REGION", os.getenv("AWS_REGION", "")),
+    }
+
+
+def _test_destination(body, aws):
+    from datetime import UTC, datetime
+
+    from ..management.case_contract import identifier
+
+    # Tests never accept provider payloads, endpoint URLs, real detection data
+    # or a custom setting name via invocation. Use the saved destination only.
+    if not isinstance(body, dict) or set(body) != {"channel", "expected_rev", "request_id"}:
+        return {"state": "failed"}
+    try:
+        rid = identifier(body["request_id"])
+        name = body["channel"]
+        data = aws._ddb.get_item(
+            TableName=SETTINGS_TABLE_NAME, Key={"setting_id": {"S": "global"}}, ConsistentRead=True
+        )
+        doc = _ddb_item_to_dict(data.get("Item"))
+        cfg = doc["channels"][name]
+        if (
+            type(body["expected_rev"]) is not int
+            or doc["rev"] != body["expected_rev"]
+            or name not in managed.CHANNELS
+            or cfg.get("enabled") is not True
+            or not cfg.get("destination_ref")
+        ):
+            return {"state": "failed"}
+        item = {
+            "type": "notification_test",
+            "alert_id": "test-" + rid,
+            "detection_id": "test-" + rid,
+            "rule_id": "OpenCDR notification test",
+            "severity": "INFORMATIONAL",
+            "activity_name": "Synthetic channel test",
+            "timestamp": datetime.now(UTC).isoformat(),
+            "playbook": "Test only. No incident or response action was created by OpenCDR.",
+        }
+        with DeliveryState().delivery("notification-test:" + rid, name, replay=False):
+            result = managed.send(_owner(), name, cfg["destination_ref"], item)
+        return {"state": result}
+    except Exception:
+        return {"state": "unknown"}
+
+
 def lambda_handler(event, context):
     request_id = context.aws_request_id if context else None
 
@@ -1060,6 +1140,8 @@ def lambda_handler(event, context):
     )
 
     aws = AwsHandler(logger=base_logger)
+    if set(event) == {"notification_test"}:
+        return _test_destination(event["notification_test"], aws)
     settings = load_global_settings(aws=aws, logger=base_logger)
 
     # Derive Security Hub product ARN from Lambda execution context (no extra env var needed).
@@ -1183,6 +1265,32 @@ def lambda_handler(event, context):
 
         for channel in channels_to_send:
             try:
+                cfg = _safe_dict(channels.get(channel))
+                if "destination_ref" in cfg:
+                    if (is_remediation or is_rollback) and channel not in {
+                        "slack",
+                        "discord",
+                        "email",
+                    }:
+                        skipped += 1
+                        continue
+                    # Never resend after an ambiguous provider outcome or a crash.
+                    with deliveries.delivery(
+                        identity, channel, replay=False, expire_completed=True
+                    ):
+                        outcome = managed.send(_owner(), channel, cfg["destination_ref"], item)
+                        if outcome != "accepted":
+                            raise RuntimeError(
+                                f"Managed notification {outcome}. Check original delivery."
+                            )
+                    sent += 1
+                    logger.info(
+                        event_name="NOTIFIER_MANAGED_ACCEPTED",
+                        event_type="PROCESSING",
+                        message="Provider accepted notification",
+                        details={"channel": channel, "rule_id": item.get("rule_id")},
+                    )
+                    continue
                 with (
                     nullcontext()
                     if channel == "webhook"

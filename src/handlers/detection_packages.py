@@ -164,7 +164,7 @@ def _stable_rules():
     return rows, before["generation"]
 
 
-def _review_setup(owner):
+def _review_setup(owner, actor=None):
     """Report whether native review setup exists without changing policy or grants."""
     from .reviewed_mutations import client
 
@@ -173,6 +173,12 @@ def _review_setup(owner):
         return "unavailable"
     scope = ":".join(owner[key] for key in ("account_id", "home_region", "stage"))
     reader = Cases(client(), table, None, "", "", [], None)
+    if actor:
+        from .notification_authority import current
+
+        mode, _, grant = current(reader, scope, actor)
+        if mode == "notification-only" and PACKAGE_CONTENT_PIN not in grant:
+            return mode
     policy = reader.get("REVIEW_POLICY", scope)
     grants = reader.get("REVIEW_GRANT#" + digest(scope), "EPOCH")
     if policy is None and grants is None:
@@ -281,8 +287,12 @@ def _setup_review(data, body, query, owner, actor):
     if previous is not None:
         return 200, previous
 
+    from .notification_authority import current, extend
+
+    prior = current(store, scope, actor)
     require(
-        store.get("REVIEW_POLICY", scope) is None and store.get(grant_partition, "EPOCH") is None,
+        prior[0] == "empty"
+        or (prior[0] == "notification-only" and PACKAGE_CONTENT_PIN not in prior[2]),
         "detection_package_review_setup_exists",
         409,
     )
@@ -362,7 +372,8 @@ def _setup_review(data, body, query, owner, actor):
                 },
             }
         ),
-        store.put({**request_key, "request_sha256": request_hash, "result": result}),
+    ]
+    guards = [
         {
             "ConditionCheck": {
                 "TableName": rule_table,
@@ -380,8 +391,26 @@ def _setup_review(data, body, query, owner, actor):
             }
         },
     ]
+    if prior[0] == "notification-only":
+        policy_row, grant, grants = extend(
+            store,
+            scope,
+            actor,
+            prior,
+            package={
+                k: grant[k] for k in ("package_id", "package_manifest_sha256", PACKAGE_CONTENT_PIN)
+            },
+        )
+        result = {"actor": actor, "policy": policy_row, "grant": grant}
+        actions = grants
     try:
-        store.transact(actions)
+        store.transact(
+            [
+                *actions,
+                store.put({**request_key, "request_sha256": request_hash, "result": result}),
+                *guards,
+            ]
+        )
     except CaseError as error:
         previous = previous_result()
         if previous is not None:
@@ -455,16 +484,21 @@ def handle(method, path, body, query, identity, owner):
         actor = iam_principal(identity)
         require(enforced(), "reviewed_execution_not_enabled", 503)
         data = catalog()
-        if path == "/detection-packages/setup":
+        if path == "/detection-packages/change-setup":
+            from .rule_change_setup import setup
+
+            require(method == "POST", "method_not_allowed", 405)
+            status, payload = setup(data, body, query, owner, actor)
+        elif path == "/detection-packages/setup":
             require(method == "POST", "method_not_allowed", 405)
             status, payload = _setup_review(data, body, query, owner, actor)
         elif method == "GET":
             require(not body and not query, "invalid_detection_package_request")
             packages = _inventory(data)
-            review_setup = _review_setup(owner)
+            review_setup = _review_setup(owner, actor)
             effect = None
             if (
-                review_setup == "empty"
+                review_setup in {"empty", "notification-only"}
                 and actor.startswith(f"aws:{owner['account_id']}:")
                 and any(package["state"] == "available" for package in packages)
             ):
