@@ -1,86 +1,86 @@
 # Notifications
 
-*How alerts reach you: channels, per-severity routing, and how channel secrets are stored.*
+## Set up a destination
 
-## Channels
-
-Six channels exist (`_VALID_CHANNELS` in `src/handlers/notifier.py`): `slack`, `discord`, `email`, `securityhub`, `jira`, `webhook`. Configure them in the settings document — via the CLI, the interactive setup wizard, or directly through the API.
-
-```bash
-# Interactive setup wizard
-opencdr-deploy --deployment <name> manage setup
-
-# Or one channel at a time
-opencdr-deploy --deployment <name> manage settings set --slack-webhook https://hooks.slack.com/services/EXAMPLE/EXAMPLE/EXAMPLE
-```
-
-### Slack and Discord
-
-Generate an incoming webhook URL in the Slack app or Discord server settings; the webhook URL is the sole authentication mechanism for both, so treat it as a secret (it's stored accordingly — see below).
+Use an installer and Core runtime that support the reviewed notification API.
+The guided installer can offer this step after installation. You can also run
+the same wizard later.
 
 ```bash
-opencdr-deploy --deployment <name> manage settings set --slack-webhook <url>
-opencdr-deploy --deployment <name> manage settings set --discord-webhook <url>
+ocdr notifications list
+ocdr notifications setup
+ocdr notifications test
+ocdr notifications remove
 ```
 
-### Email (via SNS)
+1. Choose standalone Core and verify the account, Region and stage. To alert
+   centrally, configure a compatible Fleet Manager instead. If both send to
+   the same destination, you can receive two messages.
+2. Choose a destination and severities. Add the destination credentials
+   through the private prompt. Avoid shell arguments, logs and screenshots.
+3. Review the settings change. Core requires direct IAM administrator access.
+   Existing owner policy and peer approval requirements still apply.
+4. Approve and execute the change, then check the saved channel and revision.
+   If delivery is uncertain, check the existing test receipt before sending
+   another test. A test sends a real message, creates a Jira issue or imports
+   a Security Hub finding with synthetic data.
+5. Check the destination. A provider can accept a request without a person
+   receiving it. A channel test bypasses event matching and severity filters.
+   It cannot verify detection ingestion or rule coverage.
 
-Delivered through the `opencdr-<stage>-alerts` SNS topic — the same topic the API's `/settings` `email.topic_arn` field points at. Subscribe an address either at deploy time (`--param="alertEmail=you@example.com"`) or after the fact:
+## Supported destinations
 
-```bash
-aws sns subscribe \
-  --topic-arn arn:aws:sns:<region>:<account-id>:opencdr-<stage>-alerts \
-  --protocol email \
-  --notification-endpoint you@example.com
-```
+| Channel | What to provide |
+| --- | --- |
+| Slack | Incoming webhook on hooks.slack.com or hooks.slack-gov.com |
+| Discord | Incoming webhook on discord.com or discordapp.com |
+| Email | This Core's `opencdr-<stage>-alerts` SNS topic ARN. Subscribe and confirm addresses separately. |
+| Security Hub | Enable the service in this account and Region before testing. |
+| Jira | Atlassian Cloud site, project key, email address and API token. The project must support Bug issues. |
+| Custom webhook | One public HTTPS URL that accepts the Core alert JSON. Redirection is disabled. |
 
-AWS sends a confirmation email — the subscription isn't active until that link is clicked. Then enable the channel:
+The alert topic carries email-channel notifications. Operational CloudWatch
+alarms use separate settings described in [Observability](observability.md).
 
-```bash
-opencdr-deploy --deployment <name> manage settings set \
-  --email-topic-arn arn:aws:sns:<region>:<account-id>:opencdr-<stage>-alerts
-```
+## What changes
 
-This is the same `AlertsSnsTopic` used for security detections specifically — distinct from `AlarmsSnsTopic`, which is infra/ops health alarms, not security alerts. See [Observability](observability.md) for that topic.
+Core stores each new destination configuration in SSM Parameter Store as a
+SecureString, including the complete custom webhook URL. The immutable review
+records a content-bound reference. Core checks that reference before sending.
+Staging can leave an encrypted parameter even if the proposed change never
+executes. Disconnecting a channel retains those parameters. Check for active
+or pending references before separately authorizing any cleanup.
 
-### AWS Security Hub
+When there is no owner review policy, the original local administrator can
+explicitly authorize a temporary grant for one exact change. This also works
+with that administrator's unchanged detection package setup. Each grant
+lasts up to 30 minutes. A new setup replaces the earlier grant revision and
+invalidates pending setup reviews. It preserves the earlier package's
+content restriction and expiry. A custom owner policy is never replaced by
+the wizard.
 
-Pushes findings in [ASFF format](https://docs.aws.amazon.com/securityhub/latest/userguide/securityhub-findings-format.html). Requires Security Hub to already be enabled in the account/region (`aws securityhub describe-hub` to check). No further configuration — `notifier` derives the product ARN from its own execution context at runtime.
+Older channel settings can coexist. Core refuses to overwrite legacy
+destinations, to re-enable a disabled profile containing active destinations,
+or to put a plaintext legacy webhook target into a review. Migrate those
+settings under owner review first. The previous `manage setup` and
+`manage settings set` direct writes are blocked on deployments that enforce
+owner review.
 
-```bash
-opencdr-deploy --deployment <name> manage settings set --enable-securityhub
-```
+## Delivery limits
 
-### Jira
+A saved change affects future processing. Allow up to a minute for warm
+workers to discover the first destination. An in-flight request may finish
+after the destination is disconnected. Each managed alert attempt has a
+per-channel claim. Accepted notifications use the standard receipt retention
+period. After an uncertain request the worker leaves its claim
+in place and subsequent queue processing can surface the unconfirmed
+delivery in the dead-letter queue. Check the original provider outcome
+before any retry. A separate test request ID initiates a separate attempt.
 
-Creates issues via the [Jira REST API v3](https://developer.atlassian.com/cloud/jira/platform/rest/v3/), ADF-formatted, with severity mapped to Jira priority (`CRITICAL`→Highest, `HIGH`→High, `MEDIUM`→Medium, `LOW`→Low, `INFORMATIONAL`→Lowest) and an `opencdr` label.
-
-```bash
-opencdr-deploy --deployment <name> manage settings set \
-  --jira-url https://yourco.atlassian.net \
-  --jira-project SEC \
-  --jira-email soc@yourco.com \
-  --jira-token <api-token>
-```
-
-All four flags are required together. Generate the token at [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens).
-
-### Custom webhook
-
-POSTs the raw OpenCDR alert JSON to one or more named HTTPS targets, each with its own optional headers — covers anything that accepts a generic webhook (PagerDuty, OpsGenie, Teams, a SIEM's HTTP ingest, ...) without a dedicated first-party integration. Each target is attempted independently: one target failing doesn't stop the others, and sent/failed counts reflect individual results.
-
-```bash
-opencdr-deploy --deployment <name> manage settings set \
-  --webhook-url https://api.example.com/alerts \
-  --webhook-name my-siem \
-  --webhook-header "Authorization=Bearer <token>"
-```
-
-The payload is the raw OpenCDR alert object — most platforms expect their own shape (PagerDuty wants `routing_key`/`event_action`, Splunk HEC wants a `{"event": ...}` wrapper, etc.). If you need payload transformation, either front the target with a small reshaping Lambda, or use the SNS fan-out pattern below.
-
-### SNS fan-out (for anything the built-in channels don't cover)
-
-OpenCDR publishes every alert to the `opencdr-<stage>-alerts` SNS topic regardless of which channels are enabled. Subscribing your own Lambda to it gets you the full alert payload with no changes to OpenCDR itself — the mechanism the built-in Datadog/Splunk/Sentinel/Elastic/QRadar/Sumo Logic integration patterns in [SIEM Integrations](siem-integrations.md) are all built on. Use this for conditional routing, multi-step workflows, or a destination with an auth flow the webhook channel can't express (OAuth, signed requests, etc.).
+Rules with `notify: false` stay silent. Existing GuardDuty policy and
+routing rules still apply. Each managed channel accepts only its selected
+severities, including when a default channel is forced. `INFO` maps to
+`INFORMATIONAL`. Missing and unknown severities are excluded.
 
 ## Remediation success notifications
 
@@ -98,7 +98,7 @@ A rolled-back action gets the same treatment, in a deliberately different color:
 
 `notifier` routes it to **purple**-styled Slack/Discord/email builders — not remediation-success's green (a rollback is the opposite state; green would misleadingly read as "still contained"), and not any of the CRITICAL/HIGH/MEDIUM/LOW alert colors either (a rollback isn't a new detection at some severity). Same channel scope as remediation-success: Slack, Discord, and email only — Security Hub, Jira, and the custom webhook channel are skipped for the same reason (those builders expect the full alert shape this item doesn't have).
 
-Rollback-success items don't carry the original detection's severity (`rollbackHandler` only has what's stored in `irActionsTable`, which doesn't include it) — routing falls back to `UNKNOWN` for these, same auto-fan-out behavior as any other unrouted severity.
+Rollback items without severity do not pass the managed severity filter.
 
 ## Per-severity routing
 
@@ -111,9 +111,9 @@ Rollback-success items don't carry the original detection's severity (`rollbackH
 }
 ```
 
-If no routing entry matches a given severity, every enabled channel with sufficient configuration receives the alert. A full example settings document is in `support_files/settings/settings.json`.
+When a severity has no route, Core considers each enabled channel and applies the channel's severity filter. A full example settings document is in `support_files/settings/settings.json`.
 
-`routing` is not validated server-side — unknown severities or channel names pass straight through to `notifier`, which falls back to auto-fan-out for anything it doesn't recognize rather than rejecting the write. A malformed `PUT /settings` isn't an error, just silently ignored at read time.
+`routing` is not validated server-side — unknown severities or channel names pass straight through to `notifier`, which falls back to auto-fan-out for anything it doesn't recognize rather than rejecting the write. Review the routes alongside the chosen channel severities before approval.
 
 ## GuardDuty notifications
 
@@ -130,28 +130,9 @@ GuardDuty findings are matched and written to the alerts table like any other de
 
 Lookup precedence, most specific wins: `by_severity_and_service["{SEVERITY}:{gd_resource_type}"]` → `by_service[gd_resource_type]` → `by_severity[severity]` → `default`. `gd_resource_type` is the value normalized by the parser (e.g. `IAMUser`, `EC2`, `S3`) — see the [normalized fields table](https://github.com/dbnz-io/opencdr-detection-rules#signal-rules).
 
-Set it via the CLI rather than hand-editing JSON — each flag merges key-by-key into whatever `guardduty_notify` already has (setting one severity doesn't clobber others configured earlier):
-
-```bash
-opencdr-deploy --deployment <name> manage settings set --guardduty-notify-default false
-opencdr-deploy --deployment <name> manage settings set --guardduty-notify-severity CRITICAL=true --guardduty-notify-severity HIGH=true
-opencdr-deploy --deployment <name> manage settings set --guardduty-notify-service IAMUser=true
-opencdr-deploy --deployment <name> manage settings set --guardduty-notify-severity-service HIGH:EC2=true
-```
-
-All four flags are repeatable and combine freely with the existing channel flags (`--slack-webhook`, etc.) in a single call.
-
-**If `guardduty_notify` is absent from settings entirely, every GuardDuty item is skipped — including CRITICAL/Attack Sequence findings.** No settings write is required for this off-by-default behavior; it falls out of empty-dict lookups resolving to `default: false`. Like `routing`, this key is not validated server-side.
-
-This only gates the *notification*. The underlying signal is still written to the alerts table and visible via the API/UI regardless of `guardduty_notify` — all 5 GuardDuty rules set `notify: true` for exactly this reason (see [rule_matches / notify semantics](https://github.com/dbnz-io/opencdr-detection-rules#guardduty-rules)).
-
-## Channel isolation
-
-One channel failing doesn't affect the others in the same alert delivery — a Slack outage doesn't block Discord, email, Jira, or webhook delivery for that same event. `notifier` is also the most thoroughly tested file in the codebase (20–35 tests per channel, including partial-failure and malformed-response paths), if you're looking for the reference example of how a channel is expected to behave under failure.
-
-## How channel secrets are stored
-
-Every secret-shaped field — Slack/Discord webhook URLs, the Jira API token, and every custom webhook target's header values — is transparently externalized to SSM Parameter Store (as a `SecureString`) the moment you write it through the API or CLI. DynamoDB only ever holds an `ssm:`-prefixed reference, never the real value; `notifier` resolves the reference back to the real value at send time. `GET /settings` masks these fields to `***REDACTED***` regardless — there's no way to read a secret back out through the API once set. Full detail in [Security](security.md#secrets-management).
+Configure this policy through an owner-reviewed change to the global settings.
+When GuardDuty settings are absent, even critical GuardDuty signals stay
+silent. This affects notification delivery only.
 
 ## Related pages
 

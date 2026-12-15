@@ -7,6 +7,37 @@ content lives there, MIT-licensed, and this repo consumes it as a git submodule 
 `support_files/detection_rules` (see [Authoring, testing, and loading](#authoring-testing-and-loading)
 below for how the two repos relate day to day).*
 
+## Managing a guided installation
+
+Run `ocdr rules` with a compatible installer to inspect one Core or selected
+Fleet agents. Use `ocdr rules status` to compare saved rules with evaluator
+observations. Use `ocdr rules test` for a candidate evaluation with sample
+events. A match does not send alerts, run responses or replay event history.
+
+After the initial package, a direct IAM administrator can check
+`GET /status` for `capabilities.rule_changes` version `1.0.0`. The
+`POST /detection-packages/change-setup` operation supports only an intact
+installer-managed owner policy, its original local IAM principal and the
+specific reviewed Core. It accepts the expected policy revision, a unique
+request ID and an exact `package.apply` operation. Reusing the same ID and
+request returns the original result. Use the original request to resolve
+uncertainty.
+
+Core checks the current rule revisions, packaged signal definitions and
+configuration generation. It allows adding a bundled signal or changing its
+`enabled` and `notify` flags. This path rejects custom bodies, deletions,
+response actions and changes to configuration managed by another owner.
+The permission lasts up to 30 minutes, covers one operation and its
+dependencies, and advances the policy and grant revisions. Earlier pending
+reviews can become stale. The original package and notification permissions
+keep their own scope and expiry.
+
+The setup operation writes no detection rules. The native proposal, decision
+and execution APIs still apply. Custom owner policies keep their own grants
+and approval requirements. Inspect the execution receipt and stored rule
+verification before checking evaluator status. Source samples describe past
+observations from the home Region. Live delivery needs separate verification.
+
 ## Storage model
 
 Every rule is one row in the `detection-rules-table`: partition key `rule_kind`, sort key `rule_id`, and the actual rule content stored as `rule_body` — a JSON-serialized string, parsed back into a real object by `src/infra/detection_rules_repository.py` when `processor`/`alerter` load rules. This indirection is what makes rules **data, not code**: editing a rule is a DynamoDB write (via the API or `scripts/load_rules.sh`), not a Lambda redeploy. `src/handlers/api.py`'s `/rules` endpoints reuse the same `unpack_rule_body` helper on every read, so `GET /rules`/`GET /rules/{id}` return the real fields either way — whether a rule was loaded via `load_rules.sh` (`rule_body`-wrapped) or created/edited through the API itself (which writes flat, no wrapper). Both shapes coexist in the table; a rule normalizes to flat the next time it's saved through the API.

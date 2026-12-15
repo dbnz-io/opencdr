@@ -49,6 +49,9 @@ class ReceiptTable:
         if item["token"] != ExpressionAttributeValues[":token"]:
             raise conditional_error("UpdateItem")
         item["status"] = ExpressionAttributeValues[":done"]
+        if ":expires" in ExpressionAttributeValues:
+            assert "expires_at = :expires" in kwargs["UpdateExpression"]
+            item["expires_at"] = ExpressionAttributeValues[":expires"]
 
     def delete_item(self, *, Key, ExpressionAttributeValues, **kwargs):
         if self.items[Key["delivery_key"]]["token"] != ExpressionAttributeValues[":token"]:
@@ -63,6 +66,24 @@ def receipts(monkeypatch):
     monkeypatch.setattr(notifier, "DeliveryState", lambda: state)
     monkeypatch.setattr(responder, "DeliveryState", lambda: state)
     return state
+
+
+def test_reviewed_channel_receipts_expire_only_on_success(receipts):
+    def attempt(identity):
+        return receipts.delivery(identity, "slack", replay=False, expire_completed=True)
+
+    with attempt("a1"):
+        pass
+    with pytest.raises(AlreadyDelivered), attempt("a1"):
+        pytest.fail("A completed send was repeated")
+    with pytest.raises(TimeoutError), attempt("a2"):
+        raise TimeoutError
+    done, unknown = receipts.table.items.values()
+    assert done["status"] == "DONE" and done["expires_at"] > done["created_at"]
+    assert unknown["status"] == "IN_FLIGHT" and "expires_at" not in unknown
+    unknown["lease_until"] = 0
+    with pytest.raises(DeliveryBusy), attempt("a2"):
+        pytest.fail("An ambiguous send was repeated")
 
 
 def test_conflicting_settings_write_cannot_change_live_secret(monkeypatch):

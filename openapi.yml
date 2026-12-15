@@ -50,6 +50,52 @@ components:
       in: header
       name: x-api-key
   schemas:
+    NotificationChannel:
+      type: string
+      enum: [slack, discord, webhook, email, securityhub, jira]
+    NotificationSeverities:
+      type: array
+      minItems: 1
+      maxItems: 5
+      uniqueItems: true
+      items:
+        type: string
+        enum: [CRITICAL, HIGH, MEDIUM, LOW, INFORMATIONAL]
+    NotificationRequest:
+      type: object
+      required: [channel, expected_rev, request_id]
+      properties:
+        channel: {$ref: '#/components/schemas/NotificationChannel'}
+        expected_rev: {type: integer, minimum: 0}
+        request_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+    NotificationChange:
+      allOf:
+      - $ref: '#/components/schemas/NotificationRequest'
+      - type: object
+        properties:
+          bootstrap:
+            type: boolean
+            description: Explicitly authorize an exact temporary grant for this one change in an eligible local setup. Invalidates outstanding setup reviews.
+    NotificationProposal:
+      type: object
+      required: [deployment, actor, revision, state, content_sha256, approval_id, review_revision, can_self_approve]
+      properties:
+        deployment: {type: object}
+        actor: {type: string}
+        revision: {type: integer}
+        state: {type: string, enum: [pending]}
+        content_sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        approval_id: {type: string}
+        review_revision: {type: integer}
+        can_self_approve: {type: boolean}
+    NotificationTest:
+      type: object
+      required: [state, request_id]
+      properties:
+        state: {type: string, enum: [accepted, failed, unknown]}
+        request_id: {type: string}
+        deployment: {type: object}
+        revision: {type: integer}
     CoreStatus:
       type: object
       required:
@@ -10289,6 +10335,106 @@ paths:
         required: false
         schema:
           type: string
+  /notifications:
+    get:
+      summary: List managed Core destinations and owner review readiness
+      security:
+      - AwsSigV4: []
+      responses:
+        '200':
+          description: Administrator metadata only. No destination secrets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, deployment, revision, supported, channels, review_setup, notifications_enabled]
+                properties:
+                  version: {type: integer, enum: [1]}
+                  deployment: {type: object}
+                  revision: {type: integer, minimum: 0}
+                  supported:
+                    type: array
+                    items: {$ref: '#/components/schemas/NotificationChannel'}
+                  channels:
+                    type: array
+                    items:
+                      type: object
+                      required: [channel, enabled, severities]
+                      properties:
+                        channel: {$ref: '#/components/schemas/NotificationChannel'}
+                        enabled: {type: boolean}
+                        severities: {$ref: '#/components/schemas/NotificationSeverities'}
+                        last_test: {$ref: '#/components/schemas/NotificationTest'}
+                  legacy_channels:
+                    type: array
+                    items: {$ref: '#/components/schemas/NotificationChannel'}
+                  review_setup: {type: string, enum: [empty, package-only, notification-only, configured, blocked]}
+                  notifications_enabled: {type: boolean}
+                  custom_routing: {type: boolean}
+                  global_enable_blocked:
+                    type: boolean
+                    description: Enabling notifications would activate existing routes. Review them before setup.
+                  legacy_webhook_migration_required:
+                    type: boolean
+                    description: Migrate the existing webhook before proposing a setup or removal.
+  /notifications/setup:
+    post:
+      summary: Stage encrypted destination credentials and propose a reviewed settings change
+      security:
+      - AwsSigV4: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/NotificationChange'
+              - type: object
+                required: [config, severities]
+                properties:
+                  severities: {$ref: '#/components/schemas/NotificationSeverities'}
+                  config:
+                    type: object
+                    writeOnly: true
+                    description: Slack, Discord and HTTPS use webhook_url. Email uses the Core topic_arn. Jira uses base_url, email, project_key and api_token. Security Hub uses an empty object.
+      responses:
+        '200':
+          description: Proposed change. Approve and execute through the native review endpoints.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationProposal'}
+  /notifications/remove:
+    post:
+      summary: Propose disconnecting one managed channel and retaining its encrypted parameters
+      security:
+      - AwsSigV4: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationChange'}
+      responses:
+        '200':
+          description: Proposed removal subject to separate approval and execution.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationProposal'}
+  /notifications/test:
+    post:
+      summary: Send a synthetic test once per request ID through the installed notifier
+      security:
+      - AwsSigV4: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationRequest'}
+      responses:
+        '200':
+          description: Provider outcome. Acceptance leaves human receipt unverified.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationTest'}
   /detection-packages:
     get:
       summary: List embedded startup detection packages for the current Core
@@ -10315,11 +10461,11 @@ paths:
                     type: string
                   review_setup:
                     type: string
-                    enum: [empty, configured, incomplete, unavailable]
+                    enum: [empty, notification-only, configured, incomplete, unavailable]
                   review_setup_effect:
                     type: object
                     nullable: true
-                    description: Exact initial policy and grant offered to a local administrator when the review registry is empty.
+                    description: Proposed package grant for an empty registry or an untouched notification bootstrap owned by the same local administrator.
                     properties:
                       target_id:
                         type: string
@@ -10434,6 +10580,68 @@ paths:
           description: IAM administrator access or owner review authority was missing.
         '409':
           description: Package pin, configuration or review state did not match.
+  /detection-packages/change-setup:
+    post:
+      summary: Authorize one specific follow-up change for bundled signal rules
+      description: >
+        Restricted to the original local administrator under an unchanged guided policy.
+        Pins one package.apply operation and current dependencies for up to 30 minutes.
+        A new policy revision invalidates outstanding reviews. No rules change until
+        a separate proposal, decision and execution succeed.
+      security:
+      - AwsSigV4: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request_id, expected_rev, operation]
+              properties:
+                request_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+                expected_rev: {type: integer, minimum: 1}
+                operation:
+                  type: object
+                  required: [kind, changes]
+                  additionalProperties: false
+                  properties:
+                    kind: {type: string, enum: [package.apply]}
+                    changes:
+                      type: array
+                      minItems: 1
+                      maxItems: 50
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required: [id, action, rule_kind, resource, expected_rev, document]
+                        properties:
+                          id: {type: string}
+                          action: {type: string, enum: [put]}
+                          resource: {type: string, enum: [rule]}
+                          rule_kind: {type: string, enum: [signal]}
+                          expected_rev: {type: integer, minimum: 0}
+                          document: {type: object}
+      responses:
+        '200':
+          description: Scoped permission receipt. Replays return the original expiry.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deployment, actor, content_sha256, request_id, revision, expires_at, idempotent]
+                properties:
+                  deployment: {type: object}
+                  actor: {type: string}
+                  content_sha256: {type: string}
+                  request_id: {type: string}
+                  revision: {type: integer}
+                  expires_at: {type: integer}
+                  idempotent: {type: boolean}
+        '403':
+          description: Direct owner authority required or scope denied
+        '409':
+          description: The rule version, request or ownership state changed
   /detection-packages/setup:
     post:
       summary: Initialize owner review for a first detection package

@@ -8,7 +8,7 @@ params:
     alertEmail: ""  # email for security detection alerts; can match alarmEmail
     monthlyBudgetUsd: "50"  # threshold for the AWS Budgets cost alert -- override with --param="monthlyBudgetUsd=<amount>"
     orgId: ""  # legacy central-ingestion compatibility only; new installs deploy one Core per account
-    coreVersion: "1.3.1"  # release-manifest.json; overridden for immutable releases
+    coreVersion: "1.4.0"  # release-manifest.json; overridden for immutable releases
     managementContractVersion: "2.1.0"
     detectionReplayDays: "7"  # supported 7–30 days; payload objects retain 90 days
     legacyApiEnabled: "false"
@@ -1714,7 +1714,11 @@ functions:
       IR_ROLLBACK_QUEUE_URL:
         Ref: IrRollbackQueue
       OPENCDR_MANAGEMENT_ACCESS: administrator
+      NOTIFICATION_TEST_FUNCTION: !GetAtt NotifierLambdaFunction.Arn
     iamRoleStatements:
+      - Effect: Allow
+        Action: lambda:InvokeFunction
+        Resource: !GetAtt NotifierLambdaFunction.Arn
       - Effect: Allow
         Action: [dynamodb:GetItem, dynamodb:ConditionCheckItem]
         Resource: !GetAtt CaseTable.Arn
@@ -1741,7 +1745,7 @@ functions:
         Resource: !GetAtt CaseTable.Arn
         Condition:
           ForAllValues:StringLike:
-            dynamodb:LeadingKeys: ['REVIEW#*', 'REVIEW_INDEX#*', 'REVIEW_REQUEST#*', 'REVIEW_AUDIT#*', 'REVIEW_POLICY', 'REVIEW_POLICY_VERSION#*', 'REVIEW_GRANT#*', 'REVIEW_GRANT_REQUEST#*', 'REVIEW_GRANT_AUDIT#*', 'REVIEW_EXECUTION#*', 'DETECTION_PACKAGE_SETUP#*', 'ROUTING#*', 'ROUTING_ACTIVATION#*', 'ROUTING_DELIVERY#*', 'ROUTING_OUTCOME#*']
+            dynamodb:LeadingKeys: ['REVIEW#*', 'REVIEW_INDEX#*', 'REVIEW_REQUEST#*', 'REVIEW_AUDIT#*', 'REVIEW_POLICY', 'REVIEW_POLICY_VERSION#*', 'REVIEW_GRANT#*', 'REVIEW_GRANT_REQUEST#*', 'REVIEW_GRANT_AUDIT#*', 'REVIEW_EXECUTION#*', 'DETECTION_PACKAGE_SETUP#*', 'NOTIFICATION#*', 'ROUTING#*', 'ROUTING_ACTIVATION#*', 'ROUTING_DELIVERY#*', 'ROUTING_OUTCOME#*']
       - Effect: Allow
         Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:ConditionCheckItem]
         Resource: !GetAtt LibraryTable.Arn

@@ -1,6 +1,8 @@
 """User journeys through real Lambda handlers and Moto's AWS service models."""
 
 import json
+from datetime import UTC, datetime, timedelta
+from itertools import count
 from unittest.mock import MagicMock
 
 import pytest
@@ -128,25 +130,49 @@ def test_unmatched_and_unsupported_events_have_no_effects(app):
     assert not app.rows("alerts") and not app.rows("outbox")
 
 
-def test_correlation_persists_and_does_not_recurse(app):
+@pytest.mark.parametrize(
+    ("offset", "expected_alerts"),
+    [pytest.param(0, 1, id="one-window"), pytest.param(-1, 2, id="cross-window")],
+)
+def test_correlation_persists_and_does_not_recurse(app, monkeypatch, offset, expected_alerts):
+    from src.domain import detection_engine
+
     app.rule(notify=False, response_module="")
     rule = app.rule("cloudtrail/021_correlation_iam_activity_burst.json", response_module="")
-    for _ in range(rule["threshold"]):
-        app.ingest(app.event())
+    # All matching signals are visible when the stream batch runs. Alert keys
+    # use the trigger signal's creation window, independent of delivery time.
+    boundary = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+    clock = MagicMock(wraps=datetime)
+    monkeypatch.setattr(detection_engine, "datetime", clock)
+    monkeypatch.setattr(app.alerter, "datetime", clock)
+    for index in range(rule["threshold"]):
+        clock.now.return_value = boundary + timedelta(seconds=offset + index)
+        event = app.event()
+        event["time"] = event["detail"]["eventTime"] = clock.now.return_value.isoformat()
+        app.ingest(event)
+    # Distinct alerts also need distinct write timestamps in the signals table.
+    ticks = count()
+    processed = boundary + timedelta(seconds=rule["threshold"])
+    clock.now.side_effect = lambda tz: processed + timedelta(microseconds=next(ticks))
     signals = app.stream("signals")
     assert len(signals["Records"]) == rule["threshold"]
     result = app.alerter.lambda_handler(signals, None)
-    assert result["alerts_stored"] == result["outboxed"] == 1
-    assert app.rows("alerts")[0]["rule_id"] == rule["rule_id"]
-    # Replay the same source records: correlation must not emit another alert.
-    assert app.alerter.lambda_handler(signals, None)["alerts_stored"] == 0
+    assert result["alerts_stored"] == result["outboxed"] == expected_alerts
+    alerts = app.rows("alerts")
+    assert len(alerts) == len({a["alert_key"] for a in alerts}) == expected_alerts
+    assert all(a["rule_id"] == rule["rule_id"] for a in alerts)
+    # Neither replay nor processing the emitted correlation records may enqueue more work.
+    replay = app.alerter.lambda_handler(signals, None)
+    assert replay["alerts_stored"] == replay["outboxed"] == 0
     app.publish()
     written = app.consume("signals_write", app.signal_writer)
-    assert json.loads(written["Records"][0]["body"])["item_type"] == "correlation"
-    assert len(app.rows("signals")) == rule["threshold"] + 1
-    assert app.alerter.lambda_handler(app.stream("signals"), None)["alerts_stored"] == 0
+    assert len(written["Records"]) == expected_alerts
+    assert all(json.loads(r["body"])["item_type"] == "correlation" for r in written["Records"])
+    assert len(app.rows("signals")) == rule["threshold"] + expected_alerts
+    replay = app.alerter.lambda_handler(app.stream("signals"), None)
+    assert replay["alerts_stored"] == replay["outboxed"] == 0
     app.consume("notifications", app.notifier)
-    assert len(app.receive("mailbox")["Records"]) == 1
+    assert len(app.receive("mailbox")["Records"]) == expected_alerts
 
 
 def test_response_and_api_requested_rollback(app, monkeypatch):
