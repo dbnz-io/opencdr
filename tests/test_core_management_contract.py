@@ -33,6 +33,8 @@ def _yaml(path: str) -> dict:
 
 def test_release_manifest_matches_deployment_contract_versions():
     manifest = json.loads((ROOT / "management/release-manifest.json").read_text())
+    schema = json.loads((ROOT / "management/schemas/release-manifest.schema.json").read_text())
+    Draft202012Validator(schema).validate(manifest)
     serverless = _yaml("serverless.yml")
     defaults = serverless["params"]["default"]
 
@@ -56,6 +58,57 @@ def test_release_manifest_matches_deployment_contract_versions():
     assert "CoreHomeRegion" in outputs
 
 
+def test_backfill_transaction_permissions_are_limited_to_administrator():
+    functions = _yaml("serverless.yml")["functions"]
+    for profile in ("Observer", "Operator", "Responder", "Administrator"):
+        statements = functions["management" + profile]["iamRoleStatements"]
+        source_guards = [s for s in statements if s["Resource"] == {"GetAtt": "SignalsTableV2.Arn"}]
+        assert bool(source_guards) == (profile == "Administrator")
+        if profile == "Administrator":
+            assert source_guards == [
+                {
+                    "Effect": "Allow",
+                    "Action": ["dynamodb:ConditionCheckItem", "dynamodb:DescribeTable"],
+                    "Resource": {"GetAtt": "SignalsTableV2.Arn"},
+                }
+            ]
+            feed = next(
+                s
+                for s in statements
+                if s["Resource"] == {"GetAtt": "DetectionFeedTable.Arn"}
+                and "dynamodb:PutItem" in s["Action"]
+            )
+            assert {
+                "dynamodb:ConditionCheckItem",
+                "dynamodb:DescribeTable",
+                "dynamodb:Query",
+                "dynamodb:UpdateItem",
+            } <= set(feed["Action"])
+    delivery = functions["managementDelivery"]["iamRoleStatements"]
+    put = next(s for s in delivery if s["Action"] == "dynamodb:PutItem")
+    assert put["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == [
+        "consumer#*",
+        "handoff#*",
+        "detections",
+    ]
+
+
+def test_public_access_block_uses_iam_permissions_not_sdk_operation_names():
+    role = _yaml("serverless.yml")["resources"]["Resources"]["OpencdrIrRole"]
+    statements = role["Properties"]["Policies"][0]["PolicyDocument"]["Statement"]
+    actions = {action for row in statements for action in row["Action"]}
+    # AWS's Get/Put/DeletePublicAccessBlock SDK operations map to these four
+    # IAM permissions; delete uses the same IAM permission as put.
+    assert {
+        "s3:GetAccountPublicAccessBlock",
+        "s3:PutAccountPublicAccessBlock",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:PutBucketPublicAccessBlock",
+    } <= actions
+    assert not any(a.startswith("s3control:") for a in actions)
+    assert not {"s3:GetPublicAccessBlock", "s3:DeletePublicAccessBlock"} & actions
+
+
 def test_contract_schemas_are_versioned_json_schema_documents():
     for path in sorted((ROOT / "management/schemas").glob("*.schema.json")):
         schema = json.loads(path.read_text())
@@ -64,6 +117,92 @@ def test_contract_schemas_are_versioned_json_schema_documents():
         assert version.count(".") == 2 and all(part.isdigit() for part in version.split("."))
         assert schema["type"] == "object"
         Draft202012Validator.check_schema(schema)
+
+
+def test_detection_feed_has_atomic_writer_and_payload_permissions():
+    config = _yaml("serverless.yml")
+    table = config["resources"]["Resources"]["DetectionFeedTable"]["Properties"]
+    assert table["KeySchema"] == [
+        {"AttributeName": "pk", "KeyType": "HASH"},
+        {"AttributeName": "sequence", "KeyType": "RANGE"},
+    ]
+    assert table["TimeToLiveSpecification"]["AttributeName"] == "expires_at"
+    writer = config["functions"]["signalWriter"]["iamRoleStatements"]
+    feed_grants = [
+        statement
+        for statement in writer
+        if statement["Resource"] == {"GetAtt": "DetectionFeedTable.Arn"}
+    ]
+    assert set(feed_grants[0]["Action"]) == {
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DescribeTable",
+        "dynamodb:Query",
+    }
+    for access in ["Observer", "Operator", "Responder", "Administrator"]:
+        statements = config["functions"][f"management{access}"]["iamRoleStatements"]
+        assert any(
+            statement["Action"] == ["s3:GetObject"]
+            and statement["Resource"] == {"Sub": "${IngestionBucket.Arn}/detection-feed/*"}
+            for statement in statements
+        )
+    notifications = config["resources"]["Resources"]["IngestionBucket"]["Properties"][
+        "NotificationConfiguration"
+    ]
+    assert notifications["QueueConfigurations"][0]["Filter"]["S3Key"]["Rules"] == [
+        {"Name": "prefix", "Value": "ingest/"}
+    ]
+
+
+def test_delivery_iam_only_writes_receipts_handoffs_and_initial_feed_head():
+    function = _yaml("serverless.yml")["functions"]["managementDelivery"]
+    assert function["environment"]["OPENCDR_MANAGEMENT_ACCESS"] == "delivery"
+    assert function["events"][0]["http"]["authorizer"] == "aws_iam"
+    writes = [s for s in function["iamRoleStatements"] if "dynamodb:PutItem" in s["Action"]]
+    assert len(writes) == 1
+    assert writes[0]["Resource"] == {"GetAtt": "DetectionFeedTable.Arn"}
+    assert writes[0]["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == [
+        "consumer#*",
+        "handoff#*",
+        "detections",
+    ]
+    assert "dynamodb:DeleteItem" not in str(function["iamRoleStatements"])
+    for name in (
+        "managementDelivery",
+        "managementObserver",
+        "managementOperator",
+        "managementResponder",
+        "managementAdministrator",
+    ):
+        statements = _yaml("serverless.yml")["functions"][name]["iamRoleStatements"]
+        assert any(
+            "dynamodb:DescribeTable" in s["Action"]
+            and s["Resource"] == {"GetAtt": "DetectionFeedTable.Arn"}
+            for s in statements
+        )
+
+    checks = [
+        s for s in function["iamRoleStatements"] if s["Action"] == "dynamodb:ConditionCheckItem"
+    ]
+    assert len(checks) == 1
+    assert checks[0]["Resource"] == {"GetAtt": "DetectionFeedTable.Arn"}
+    assert checks[0]["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == [
+        "detections"
+    ]
+
+
+def test_management_polling_quota_and_flags_are_wired_to_api_status_environment():
+    serverless = _yaml("serverless.yml")
+    assert serverless["params"]["default"]["managementMonthlyRequestQuota"] == "10000"
+    plan = serverless["provider"]["apiGateway"]["usagePlan"][0]["opencdrPlan"]
+    assert plan["quota"]["limit"] == "${param:managementMonthlyRequestQuota}"
+    environment = serverless["functions"]["api"]["environment"]
+    assert (
+        environment["OPENCDR_MANAGEMENT_MONTHLY_QUOTA"] == "${param:managementMonthlyRequestQuota}"
+    )
+    assert environment["OPENCDR_ARCHIVE_ENABLED"] == "${param:archiveEnabled}"
+    assert environment["OPENCDR_XRAY_ENABLED"] == "${param:xrayEnabled}"
 
 
 def test_management_contract_examples_validate():
@@ -132,15 +271,73 @@ def test_forwarder_patterns_cover_the_home_processor_patterns():
         for event in serverless["functions"]["processor"]["events"]
         if "eventBridge" in event
     ]
-    expected_sources = {source for pattern in processor_patterns for source in pattern["source"]}
-    expected_types = {
-        detail_type for pattern in processor_patterns for detail_type in pattern["detail-type"]
-    }
+    # Compare whole clauses so source/type pairings and bounded detail filters survive forwarding.
+    # The processor uses a separate GuardDuty finding rule, while the forwarders combine it
+    # with the CloudTrail clauses on a single rule.
+    expected_branches = sorted(
+        json.dumps(branch, sort_keys=True)
+        for pattern in processor_patterns
+        for branch in pattern.get("$or", [pattern])
+    )
 
     for path in (
         "region-forwarding/cross-region-forwarder.yaml",
         "org-forwarding/account-event-forwarder.yaml",
     ):
         pattern = _yaml(path)["Resources"]["ForwardingRule"]["Properties"]["EventPattern"]
-        assert set(pattern["source"]) == expected_sources
-        assert set(pattern["detail-type"]) == expected_types
+        assert set(pattern) == {"$or"}
+        assert sorted(json.dumps(branch, sort_keys=True) for branch in pattern["$or"]) == (
+            expected_branches
+        )
+
+
+def test_triage_policy_has_only_handling_case_writes_and_local_query_hydration():
+    config = _yaml("serverless.yml")
+    role = config["functions"]["managementTriage"]
+    assert role["environment"]["OPENCDR_MANAGEMENT_ACCESS"] == "triage"
+    for statement in role["iamRoleStatements"]:
+        actions = statement["Action"]
+        actions = [actions] if isinstance(actions, str) else actions
+        if "dynamodb:DeleteItem" in actions:
+            assert statement["Resource"] == {"GetAtt": "CaseTable.Arn"}
+            assert statement["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == [
+                "LINK#*"
+            ]
+        assert "lambda:InvokeFunction" not in actions
+        if "dynamodb:PutItem" in actions or "dynamodb:UpdateItem" in actions:
+            keys = set(statement["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"])
+            if statement["Resource"] == {"GetAtt": "CaseTable.Arn"}:
+                assert actions == ["dynamodb:PutItem"]
+                assert keys == {"CASE", "EXTENSION#*", "AUDIT#*", "REQUEST#*", "LINK#*"}
+            else:
+                assert statement["Resource"] == {"GetAtt": "DetectionFeedTable.Arn"}
+                assert keys == {"handling#*", "handling-request#*", "identity#*", "detections"}
+    for name in (
+        "managementObserver",
+        "managementTriage",
+        "managementOperator",
+        "managementResponder",
+        "managementAdministrator",
+    ):
+        assert "dynamodb:BatchGetItem" in str(config["functions"][name]["iamRoleStatements"])
+
+
+def test_shared_contract_inventory_matches_current_canonical_bytes():
+    import hashlib
+
+    pin = json.loads((ROOT / "management/shared-contracts.json").read_text())
+    for key, expected in pin.items():
+        if key == "evaluator_sources":
+            for name, checksum in expected.items():
+                assert (
+                    hashlib.sha256((ROOT / "src/domain" / f"{name}.py").read_bytes()).hexdigest()
+                    == checksum
+                )
+        elif key == "sha256" or key.endswith("_sha256"):
+            name = {"sha256": "detection_query", "handling_sha256": "detection_handling"}.get(
+                key, key.removesuffix("_sha256")
+            )
+            assert (
+                hashlib.sha256((ROOT / "src/management" / f"{name}.py").read_bytes()).hexdigest()
+                == expected
+            )

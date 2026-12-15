@@ -11,7 +11,7 @@ from boto3.dynamodb.types import TypeDeserializer
 
 from ..domain.correlation_engine import CorrelationEngine
 from ..infra.aws_handler import AwsHandler
-from ..infra.detection_lists_repository import load_detection_lists
+from ..infra.detection_lists_repository import load_detection_lists, refresh_context_lists
 from ..infra.detection_rules_repository import (
     get_rule_catalog_metadata,
     load_detection_rules,
@@ -70,6 +70,7 @@ CORR_RULES_CACHE_LOADED_AT: float = 0.0
 CORR_RULES_GENERATION = ""
 CORR_LISTS_CACHE: dict[str, dict[str, Any]] | None = None
 CORR_LISTS_CACHE_LOADED_AT: float = 0.0
+CORR_CONTEXT_LISTS_CACHE: dict[str, dict[str, Any]] = {}
 
 
 def get_correlation_rules(*, aws: AwsHandler, logger: Logger) -> list[dict[str, Any]]:
@@ -85,7 +86,18 @@ def get_correlation_rules(*, aws: AwsHandler, logger: Logger) -> list[dict[str, 
         CORR_RULES_CACHE = load_detection_rules(aws, logger, rule_kind="correlation")
         CORR_RULES_CACHE_LOADED_AT = now
         CORR_RULES_GENERATION = generation
-        mark_rule_catalog_observed(aws, evaluator="correlation", generation=generation)
+        try:
+            mark_rule_catalog_observed(
+                aws, evaluator="correlation", generation=generation, rules=CORR_RULES_CACHE
+            )
+        except Exception:
+            # Evidence failure must not interrupt evaluation. Missing/stale proof
+            # remains visible and cannot be upgraded by a successful status read.
+            logger.warning(
+                event_name="RUNTIME_EVIDENCE_UNAVAILABLE",
+                event_type="SYSTEM",
+                message="Evaluator cache evidence could not be recorded",
+            )
     return CORR_RULES_CACHE
 
 
@@ -348,6 +360,7 @@ def _build_alert_item(alert: dict[str, Any]) -> dict[str, Any]:
 
 
 def lambda_handler(event, context):
+    global CORR_CONTEXT_LISTS_CACHE
     request_id = context.aws_request_id if context else None
 
     base_logger = Logger(
@@ -416,6 +429,9 @@ def lambda_handler(event, context):
         return {"status": "no_rules"}
 
     corr_lists = get_correlation_lists(aws=aws, logger=logger)
+    CORR_CONTEXT_LISTS_CACHE = refresh_context_lists(
+        aws, logger, corr_rules, CORR_CONTEXT_LISTS_CACHE
+    )
     created_alerts = 0
     stored_alerts = 0
     outboxed = 0
@@ -437,7 +453,29 @@ def lambda_handler(event, context):
 
         now = datetime.now(UTC)
 
-        alerts = engine.correlate(new_signal=signal, rules=corr_rules, now=now, lists=corr_lists)
+        condition_evidence: list[dict] = []
+        alerts = engine.correlate(
+            new_signal=signal,
+            rules=corr_rules,
+            now=now,
+            lists=corr_lists,
+            context_lists=CORR_CONTEXT_LISTS_CACHE,
+            condition_evidence=condition_evidence,
+        )
+        incomplete = [item for item in condition_evidence if item.get("rule_outcome") == "unknown"]
+        if incomplete:
+            logger.warning(
+                event_name="CONTEXT_EVALUATION_INCOMPLETE",
+                event_type="DETECTION",
+                message="One or more correlation conditions could not be evaluated",
+                details={
+                    "condition_count": len(incomplete),
+                    "conditions": [
+                        {"rule_id": item["rule_id"], "reason": item.get("reason")}
+                        for item in incomplete[:20]
+                    ],
+                },
+            )
         if not alerts:
             continue
 

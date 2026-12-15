@@ -34,6 +34,10 @@
 set -uo pipefail
 # Deliberately NOT `set -e` -- a failed region must not abort the loop.
 
+if [[ -z "${OPENCDR_DEPLOY_WRAPPED:-}" ]]; then
+  echo "DEPRECATED: use 'opencdr-deploy --deployment NAME coverage regions ...'." >&2
+fi
+
 STAGE="dev"
 HOME_REGION="us-east-1"
 REGIONS=""
@@ -201,7 +205,7 @@ for region in "${REGION_LIST[@]}"; do
       --output text 2>>"/tmp/opencdr-region-forward-${region}.err")
 
     IFS=$'\t' read -r target_arn target_role target_dlq target_age target_attempts <<< "$target"
-    if [[ "$rule_state" == "ENABLED" \
+    if [[ "$rule_state" == "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS" \
        && "$target_arn" == "$HOME_BUS_ARN" \
        && "$target_role" == "$FORWARDER_ROLE_ARN" \
        && -n "$dlq_arn" && "$dlq_arn" != "None" \

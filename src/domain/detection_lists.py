@@ -17,11 +17,15 @@ MAX_DESCRIPTION_LENGTH = 2_048
 MAX_LABELS = 50
 
 
+def valid_list_id(value: Any) -> bool:
+    return isinstance(value, str) and _LIST_ID_RE.fullmatch(value) is not None
+
+
 def validate_list_document(payload: Any, *, force_list_id: str | None = None) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("list must be a JSON object")
     list_id = force_list_id or payload.get("list_id")
-    if not isinstance(list_id, str) or not _LIST_ID_RE.fullmatch(list_id):
+    if not valid_list_id(list_id):
         raise ValueError("list_id must be 1-128 safe identifier characters")
 
     matcher = payload.get("matcher")
@@ -120,14 +124,43 @@ def list_matches(observed: Any, snapshot: Any) -> bool:
     return False
 
 
-def referenced_list_versions(rule: dict[str, Any], lists: dict[str, Any]) -> dict[str, int]:
-    conditions = rule.get("conditions") or rule.get("signal_conditions") or []
+def referenced_list_versions(
+    rule: dict[str, Any], lists: dict[str, Any], *, context_evidence: list[dict] | None = None
+) -> dict[str, int]:
+    from .rule_schema import ARRAY_ANY_IN_LIST_OP, LIST_CONDITION_OPS, iter_rule_conditions
+
     versions: dict[str, int] = {}
-    for condition in conditions:
-        if not isinstance(condition, dict) or condition.get("op") not in {"in_list", "not_in_list"}:
+    for condition in iter_rule_conditions(rule):
+        op = condition.get("op")
+        if not isinstance(op, str) or op not in LIST_CONDITION_OPS:
+            continue
+        if op == ARRAY_ANY_IN_LIST_OP and context_evidence is not None:
             continue
         list_id = condition.get("list_id")
         snapshot = lists.get(list_id) if isinstance(list_id, str) else None
         if isinstance(snapshot, dict) and isinstance(snapshot.get("version"), int):
             versions[list_id] = snapshot["version"]
+    if context_evidence is not None:
+        versions.update(
+            {
+                row["list_id"]: row["list_version"]
+                for row in context_evidence
+                if row.get("state") != "unknown" and "list_version" in row
+            }
+        )
     return versions
+
+
+def context_list_identity(evidence: list[dict], legacy_versions: dict[str, int]) -> dict[str, Any]:
+    evaluated = {
+        row["list_id"]: {
+            "version": row["list_version"],
+            **({"version_id": row["list_version_id"]} if "list_version_id" in row else {}),
+        }
+        for row in evidence
+        if row.get("state") != "unknown" and "list_version" in row
+    }
+    for list_id, identity in evaluated.items():
+        if list_id in legacy_versions and legacy_versions[list_id] != identity["version"]:
+            identity["legacy_version"] = legacy_versions[list_id]
+    return evaluated

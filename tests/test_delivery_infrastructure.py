@@ -60,7 +60,8 @@ def test_notification_and_response_functions_have_receipt_store_permissions():
         function = cfg["functions"][name]
         assert function["environment"]["DELIVERY_STATE_TABLE_NAME"] == {"Ref": "DeliveryStateTable"}
         assert any(
-            {"GetAtt": "DeliveryStateTable.Arn"} in st["Resource"]
+            {"GetAtt": "DeliveryStateTable.Arn"}
+            in (st["Resource"] if isinstance(st["Resource"], list) else [st["Resource"]])
             and "dynamodb:PutItem" in st["Action"]
             for st in function["iamRoleStatements"]
         )

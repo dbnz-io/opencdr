@@ -4,7 +4,7 @@
 
 ## Design principles
 
-- **Detection rules are versionable data, not code.** A rule is a JSON document stored in DynamoDB (`rule_kind`/`rule_id`/`rule_body`), editable at runtime via the API or in bulk via `scripts/load_rules.sh`. Nothing about adding or changing a rule requires a code deploy. See [Detection Rules](detection-rules.md).
+- **Detection rules are versionable data, not code.** A rule is a JSON document stored in DynamoDB (`rule_kind`/`rule_id`/`rule_body`), editable at runtime via the API or in bulk through `opencdr-deploy catalog load`. Nothing about adding or changing a rule requires a code deploy. See [Detection Rules](detection-rules.md).
 - **Atomic detection is separate from windowed correlation.** `processor` matches one normalized event against one rule at a time and writes a **signal**. `alerter` looks at signals over a time window and writes an **alert** when a correlation rule's threshold is met. This mirrors how real correlation engines separate "did this one thing happen" from "did a pattern of things happen." See [Glossary](glossary.md#signal-vs-alert-vs-correlation).
 - **Delivery uses the outbox pattern.** `alerter` doesn't call SQS directly — it writes a row to an outbox table in the same logical operation as writing the alert, and a separate `publisher` Lambda (triggered by the outbox table's own DynamoDB stream) claims and publishes that row to SQS. This gives at-least-once delivery without alerter and publisher being directly coupled, and survives a `publisher` failure without losing the alert (the outbox row just stays `PENDING` and gets retried, up to `PUBLISHER_MAX_ATTEMPTS`).
 - **`processor`'s EventBridge rule is single-region by default.** CloudTrail delivers an event to the default bus in whichever region the API call happened in — true even for a multi-region trail — and GuardDuty detectors are per-region. An account operating in more than one region needs an explicit, opt-in step per additional region to not be blind everywhere except the deployment region. See [Cross-Region Event Forwarding](region-forwarding.md).
@@ -92,7 +92,7 @@ All tables are pay-per-request (no capacity to plan for). Resource names are def
 | `outbox-table` | `outbox_id` | — | — (own DynamoDB stream is the trigger) | `alerter` | `publisher` |
 | `delivery-state-table` | `delivery_key` | — | — | `notifier`, `responder` | `notifier`, `responder` |
 | `logs-table-v2` | `service_bucket` | `timestamp` | `gsi_logs_event_id` (event_id/timestamp), `gsi_activity_name` (event_name/timestamp) | every Lambda, via the shared `Logger` | `api`, `archiver`, `responder` (rate-limit circuit breaker) |
-| `detection-rules-table` | `rule_kind` | `rule_id` | — | `scripts/load_rules.sh`, `POST/PUT /rules` | `processor`, `alerter`, `api` |
+| `detection-rules-table` | `rule_kind` | `rule_id` | — | `opencdr-deploy catalog load`, `POST/PUT /rules` | `processor`, `alerter`, `api` |
 | `detection-lists-table` | `list_id` | `item_key` | `gsi_list_metadata` (`item_type`, `list_id`) | `POST/PUT/DELETE /lists` | `processor`, `alerter`, `s3Ingestion`, `api` |
 | `settings-table` | `setting_id` | — | — | `POST/PUT /settings` | `notifier`, `api` |
 | `ir-account-roles-table` | `aws_account_id` | — | — | `POST/PUT /ir-roles` | `responder` |
@@ -122,21 +122,19 @@ src/
   notifier/             # Shared HTTP transport used by notification delivery
 docs/                   # This documentation set
 support_files/
-  detection_rules/      # Production rules (load with scripts/load_rules.sh), one folder per event source
+  detection_rules/      # Production rules (load with opencdr-deploy catalog load), one folder per event source
     cloudtrail/          # CloudTrail-sourced signal + correlation rules
     guardduty/           # GuardDuty-sourced signal rules
     correlation/          # Correlation rules spanning more than one source
   test_events/          # Sample EventBridge events for local rule testing
   settings/             # Example notification settings
-scripts/
-  opencdr.py            # Management CLI (setup wizard, rules, settings, signals, logs)
+scripts/                # Core development tools and deprecated operator-CLI compatibility implementations
+  opencdr.py            # Compatibility implementation used by opencdr-deploy manage
   test_rules_local.py   # Test rules locally without AWS
-  load_rules.sh         # Seed rules into DynamoDB
-  test_deployed.sh      # Integration test against deployed stack
-  cost_report.sh        # Query Cost Explorer spend for a stage
-  setup_region_forwarding.sh  # Onboard additional AWS regions (see region-forwarding.md)
-mcp_server/
-  server.py              # MCP server -- default management plane (rules, lists, signals, logs, settings, ir-roles); see api-reference.md#mcp-server-default-management-plane
+  load_rules.sh         # Compatibility implementation for catalog load
+  test_deployed.sh      # Compatibility implementation for test deployed
+  cost_report.sh        # Compatibility implementation for cost
+  setup_region_forwarding.sh  # Compatibility implementation for coverage regions
 tests/
   domain/               # Unit tests for detection, correlation, and parser
   handlers/             # Unit tests for Lambda handlers (notifier channels, etc.)

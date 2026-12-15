@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencdr.dev/schemas/operational-case/1.1.0",
+  "title": "OpenCDR operational case; Core standalone, Fleet multi-account",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "agent_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+      },
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "medium"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "investigating",
+        "contained",
+        "closed"
+      ]
+    },
+    "assigned_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
+    },
+    "updated_by": {
+      "type": "string"
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "attachment_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "agent_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+          },
+          "detection_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "account_id": {
+            "type": "string",
+            "pattern": "^[0-9]{12}$"
+          },
+          "region": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "signal",
+              "correlation"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "rule_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "evidence_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "captured_at": {
+            "type": "string"
+          },
+          "attached_at": {
+            "type": "string"
+          },
+          "attached": {
+            "type": "boolean"
+          },
+          "detached_at": {
+            "type": "string"
+          },
+          "origin_case_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "merged_into": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "attachment_id",
+          "agent_id",
+          "detection_id",
+          "account_id",
+          "region",
+          "stage",
+          "kind",
+          "severity",
+          "rule_id",
+          "evidence_sha256",
+          "captured_at",
+          "attached_at",
+          "attached"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 30
+    },
+    "external_status": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "integration_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "incident_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "provenance": {
+            "const": "authenticated_connector"
+          },
+          "reported_by": {
+            "type": "string"
+          },
+          "binding_rev": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "last_attempt_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://"
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "source_updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_success_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_error_code": {
+            "enum": [
+              null,
+              "unauthorized",
+              "unavailable",
+              "rate_limited",
+              "not_found",
+              "invalid_response"
+            ]
+          },
+          "sync_state": {
+            "enum": [
+              "current",
+              "error",
+              "stale",
+              "disabled"
+            ]
+          }
+        },
+        "required": [
+          "integration_id",
+          "incident_id",
+          "sequence",
+          "provenance",
+          "reported_by",
+          "binding_rev",
+          "last_attempt_at",
+          "url",
+          "status",
+          "source_updated_at",
+          "last_success_at",
+          "last_error_code",
+          "sync_state"
+        ]
+      }
+    },
+    "merged_into": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "duplicate_of": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "routing": {
+      "type": "object"
+    },
+    "related_cases": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "case_id",
+          "kind",
+          "source_rev"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "kind": {
+            "enum": [
+              "case.merge",
+              "case.duplicate"
+            ]
+          },
+          "source_rev": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "case_id",
+    "schema_version",
+    "agent_ids",
+    "title",
+    "description",
+    "severity",
+    "status",
+    "assigned_to",
+    "rev",
+    "created_at",
+    "created_by",
+    "updated_at",
+    "updated_by",
+    "attachments"
+  ],
+  "additionalProperties": false
+}

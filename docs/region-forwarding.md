@@ -12,7 +12,7 @@ Everything else — `011` (security groups), every GuardDuty finding, `013`–`0
 
 ## The fix: account-local cross-region forwarding
 
-Same shape as [multi-account IR role onboarding](ir-role.md): a `serverless deploy` in the home region can't provision an EventBridge rule in a different region, so each additional region you want covered needs a small, separate one-time setup, applied via `scripts/setup_region_forwarding.sh`, not automatically.
+Same shape as [multi-account IR role onboarding](ir-role.md): a home-region deployment can't provision an EventBridge rule in a different region, so each additional region you want covered needs a small, separate one-time setup, applied via `opencdr-deploy coverage regions`, not automatically.
 
 ```
 Region A (e.g. eu-west-1)          Home region (deployment region)
@@ -29,16 +29,16 @@ Region A (e.g. eu-west-1)          Home region (deployment region)
 ```bash
 # Deploy the home region's stack first if you haven't (it now exposes the
 # outputs the per-region forwarder needs):
-serverless deploy --stage dev
+opencdr-deploy --deployment dev deploy
 
 # Onboard a single region:
-./scripts/setup_region_forwarding.sh --stage dev --region eu-west-1
+opencdr-deploy --deployment dev coverage regions --region eu-west-1
 
 # Onboard several at once:
-./scripts/setup_region_forwarding.sh --stage dev --regions eu-west-1,ap-southeast-1
+opencdr-deploy --deployment dev coverage regions --regions eu-west-1,ap-southeast-1
 
 # Preview without deploying anything:
-./scripts/setup_region_forwarding.sh --stage dev --regions eu-west-1 --dry-run
+opencdr-deploy --deployment dev coverage regions --regions eu-west-1 --dry-run
 ```
 
 `--region` (singular, one value) and `--regions` (comma-separated) are interchangeable — `--region` exists purely as a convenience for the common case of onboarding just one region at a time, without needing to think about list syntax.
@@ -48,8 +48,8 @@ The script reads `DefaultEventBusArn` and `RegionForwarderRoleArn` from the home
 ### Removing a region
 
 ```bash
-./scripts/setup_region_forwarding.sh --stage dev --region eu-west-1 --remove
-./scripts/setup_region_forwarding.sh --stage dev --regions eu-west-1,ap-southeast-1 --remove
+opencdr-deploy --deployment dev coverage regions --region eu-west-1 --remove
+opencdr-deploy --deployment dev coverage regions --regions eu-west-1,ap-southeast-1 --remove
 ```
 
 Deletes that region's forwarding stack (`aws cloudformation delete-stack`, waited on to confirm it actually completes, not just that the delete call was accepted). Safe to run against a region that was never onboarded — CloudFormation's `DeleteStack` is idempotent, so this is a no-op rather than an error. `--remove` doesn't touch or require the home region's stack at all, unlike onboarding — there's nothing to read outputs from for a deletion.
@@ -65,14 +65,16 @@ An AWS Control Tower or Service Control Policy setup that restricts the account 
 - `RegionForwarderBusPolicy` — an `AWS::Events::EventBusPolicy` on the default bus granting that specific role (and only that role) permission to call `PutEvents` here. Required even for same-account cross-region delivery — same-account access to another region's bus isn't implicit the way, say, same-account S3 access often is.
 
 **Each additional region** (`region-forwarding/cross-region-forwarder.yaml`, applied independently):
-- One `AWS::Events::Rule` on that region's own default bus, matching the identical event pattern `processor`'s rule uses, targeting the home region's bus via the role above.
+- One `AWS::Events::Rule` on that region's own default bus, matching the same CloudTrail events and GuardDuty findings Core accepts, targeting the home region's bus via the role above.
 - One encrypted SQS dead-letter queue retaining undelivered events for 14 days.
 - An explicit EventBridge retry policy and queue policy scoped to that forwarding rule.
 - CloudWatch alarms for permanent EventBridge delivery failures and visible DLQ messages. Alarm actions are intentionally left to the account's existing alarm-routing policy.
 
 ## Keeping this in sync
 
-The event pattern is duplicated in two places — `processor`'s rule in `serverless.yml` and `region-forwarding/cross-region-forwarder.yaml` — because they're deployed by two different mechanisms to two different regions. **Adding a new event source to one and not the other silently reintroduces a blind spot** for every onboarded additional region. Both files have a comment pointing at this page as the reminder.
+Keep the CloudTrail event patterns aligned in the Core receiver (`serverless.yml`), the cross-Region forwarder (`region-forwarding/cross-region-forwarder.yaml`), and the organization member forwarder (`org-forwarding/account-event-forwarder.yaml`). Both forwarding and receiving rules use `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`. The patterns select the Secrets Manager and Systems Manager reads used for detection and root API activity from the supported sources. They also cover selected GuardDuty control-plane calls, DynamoDB exports, and logged DynamoDB `Scan` data events. GuardDuty findings continue through the separate finding rule in Core.
+
+CloudTrail must already deliver the matching events. Configure the trail and data selectors separately. A DynamoDB `Scan` requires data-event logging on the tables you choose to monitor, which can incur CloudTrail charges. [CloudTrail events in EventBridge](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-event-cloudtrail.html) · [DynamoDB operations in CloudTrail](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/logging-using-cloudtrail.html).
 
 ## Related pages
 

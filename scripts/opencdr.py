@@ -36,8 +36,8 @@ Usage:
   opencdr.py test local    [--event <filter>] [--rule <filter>]
   opencdr.py test deployed [--stage <stage>] [--region <region>] [--event <filter>]
 
-Config is stored in .opencdr.json at the project root.
-Override with OPENCDR_API_URL / OPENCDR_API_KEY environment variables.
+The non-secret API URL may be stored in .opencdr.json at the project root.
+API keys are never written there; provide OPENCDR_API_KEY or use opencdr-deploy.
 """
 
 from __future__ import annotations
@@ -49,6 +49,17 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
+from catalog_files import FIXTURE_STUBS, LIST_ROOT, catalog_files
+
+if not os.getenv("OPENCDR_DEPLOY_WRAPPED"):
+    print(
+        "DEPRECATED: run management commands through "
+        "'opencdr-deploy --deployment NAME manage ...'. "
+        "Direct Core CLI execution remains available during the compatibility period.",
+        file=sys.stderr,
+    )
 
 # ---------------------------------------------------------------------------
 # Paths
@@ -129,20 +140,28 @@ def _load_config() -> dict:
     return {}
 
 
-def _save_config(data: dict) -> None:
-    # Real, not a suppression: CodeQL correctly flags this as storing a
-    # credential (the API key) in clear text. Encrypting a local CLI
-    # config file is out of scope (same accepted convention as aws-cli's
-    # ~/.aws/credentials, gh's config.yml -- plaintext at rest, protected
-    # by filesystem permissions rather than encryption), but restricting
-    # those permissions to the owning user only, which this repo hadn't
-    # done, is a real and cheap improvement. os.chmod after write, not
-    # os.open with a mode, so this stays correct on the rewrite path too
-    # (open(..., "w") on an existing file preserves its current mode,
-    # it doesn't reset to the process umask).
-    CONFIG_FILE.write_text(json.dumps(data, indent=2) + "\n")
-    # codeql[py/clear-text-storage-sensitive-data]
+def _save_config(url: str | None) -> None:
+    # API keys are deliberately never persisted. Existing legacy files that
+    # already contain a key remain readable during the compatibility period,
+    # but the next config write removes it. Use OPENCDR_API_KEY or the deployer,
+    # which resolves the selected installation's key from SSM at execution time.
+    public_config = {"url": url} if url else {}
+    CONFIG_FILE.write_text(json.dumps(public_config, indent=2) + "\n")
     os.chmod(CONFIG_FILE, 0o600)
+
+
+def _normalize_api_url(value: str) -> str:
+    parsed = urlsplit(value)
+    local_http = parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+    if parsed.scheme != "https" and not local_http:
+        raise ValueError("API URL must use HTTPS (HTTP is allowed only for localhost)")
+    if not parsed.hostname:
+        raise ValueError("API URL must include a hostname")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("API URL must not contain embedded credentials")
+    if parsed.query or parsed.fragment:
+        raise ValueError("API URL must not contain a query string or fragment")
+    return value.rstrip("/")
 
 
 def _require_api(cfg: dict) -> tuple[str, str]:
@@ -151,11 +170,12 @@ def _require_api(cfg: dict) -> tuple[str, str]:
     missing = []
     if not url:
         missing.append("url")
-    if not key:
+    if not key and os.getenv("OPENCDR_AUTH_MODE") != "iam":
         missing.append("key")
     if missing:
         print(err(f"  Missing config: {', '.join(missing)}"))
-        print(f"  Run: {bold('opencdr.py config set --url <url> --key <key>')}")
+        print(f"  Set the URL with: {bold('opencdr.py config set --url <url>')}")
+        print("  Provide the key through OPENCDR_API_KEY or use opencdr-deploy.")
         sys.exit(1)
     return url.rstrip("/"), key
 
@@ -172,27 +192,59 @@ def _request(method: str, path: str, url: str, key: str, **kwargs: Any) -> tuple
         print(err("  requests is not installed — pip install requests"))
         sys.exit(1)
 
+    if os.getenv("OPENCDR_AUTH_MODE") == "iam":
+        from opencdr_deploy.core_api import CoreAPI
+
+        connection = CoreAPI(
+            {
+                "url": url,
+                "aws_profile": os.getenv("AWS_PROFILE"),
+                "access": os.getenv("OPENCDR_MANAGEMENT_ACCESS", "operator"),
+                "deployment": {
+                    "account_id": os.getenv("OPENCDR_EXPECTED_ACCOUNT_ID"),
+                    "home_region": os.getenv("OPENCDR_REGION"),
+                    "stage": os.getenv("OPENCDR_STAGE"),
+                },
+            }
+        )
+        connection.verify()
+        parsed = urlsplit(path)
+        query = dict(parse_qsl(parsed.query))
+        if method == "DELETE" and "expected_rev" not in query:
+            code, current = connection.request("GET", path)
+            if code != 200 or not isinstance(current, dict):
+                return code, current
+            query["expected_rev"] = int(current.get("rev") or 0)
+            path = parsed.path + "?" + urlencode(query)
+        payload = kwargs.get("json")
+        if (
+            method == "PUT"
+            and parsed.path.startswith("/settings/")
+            and isinstance(payload, dict)
+            and "expected_rev" not in payload
+        ):
+            code, current = connection.request("GET", path)
+            if code not in {200, 404} or (code == 200 and not isinstance(current, dict)):
+                return code, current
+            payload = {
+                **payload,
+                "expected_rev": int(current.get("rev") or 0) if code == 200 else 0,
+            }
+        return connection.request(method, path, payload)
     headers = {"x-api-key": key, "Content-Type": "application/json"}
-    resp = _r.request(method, f"{url}{path}", headers=headers, timeout=15, **kwargs)
+    resp = _r.request(
+        method, f"{url}{path}", headers=headers, timeout=15, allow_redirects=False, **kwargs
+    )
     try:
         return resp.status_code, resp.json()
     except Exception:
         return resp.status_code, resp.text
 
 
-def _die_on_error(status: int, body: Any, context: str = "") -> None:
+def _die_on_error(status: int, _body: Any, context: str = "") -> None:
     if status >= 400:
-        # CodeQL flags this as clear-text logging of sensitive data --
-        # a generic taint match on "HTTP response body reaches print",
-        # not a real finding: every api.py error message is a static,
-        # generic description (e.g. "unknown response_module", "missing
-        # field X") -- grep-confirmed none of them ever echo back a raw
-        # submitted value, so there's nothing secret for this shared
-        # error helper to leak regardless of which endpoint called it.
-        # codeql[py/clear-text-logging-sensitive-data]
-        msg = body.get("message", body) if isinstance(body, dict) else body
         prefix = f"  {context}: " if context else "  "
-        print(err(f"{prefix}HTTP {status} — {msg}"))
+        print(err(f"{prefix}HTTP {status} — request failed; inspect protected service logs"))
         sys.exit(1)
 
 
@@ -207,25 +259,32 @@ def cmd_config_set(args: argparse.Namespace) -> None:
         sys.exit(1)
     cfg = _load_config()
     if args.url:
-        cfg["url"] = args.url
+        try:
+            cfg["url"] = _normalize_api_url(args.url)
+        except ValueError as exc:
+            print(err(f"  Invalid API URL: {exc}"))
+            sys.exit(1)
     if args.key:
-        cfg["key"] = args.key
-    _save_config(cfg)
-    key_preview = (cfg.get("key") or "")[:8]
+        print(
+            warn(
+                "  API keys are not persisted. Set OPENCDR_API_KEY or use "
+                "opencdr-deploy, which reads the key from SSM."
+            )
+        )
+    _save_config(cfg.get("url"))
     print(ok("  Config saved."))
-    print(f"  URL : {cfg.get('url', dim('(not set)'))}")
-    print(f"  Key : {key_preview}{'...' if key_preview else dim('(not set)')}")
+    print(f"  URL : {'configured' if cfg.get('url') else dim('(not set)')}")
+    print(f"  Key : {'provided by environment/deployer' if args.key else dim('(not stored)')}")
 
 
 def cmd_config_show(args: argparse.Namespace) -> None:
     cfg = _load_config()
     if not cfg:
         print(warn("  No config found."))
-        print(f"  Run: {bold('opencdr.py config set --url <url> --key <key>')}")
+        print(f"  Run: {bold('opencdr.py config set --url <url>')}")
         return
-    key = cfg.get("key") or ""
-    print(f"  URL : {cfg.get('url') or dim('(not set)')}")
-    print(f"  Key : {key[:8]}{'...' if key else dim('(not set)')}")
+    print(f"  URL : {'configured' if cfg.get('url') else dim('(not set)')}")
+    print(f"  Key : {'legacy local key present' if cfg.get('key') else dim('(not stored)')}")
 
 
 # ---------------------------------------------------------------------------
@@ -327,75 +386,99 @@ def cmd_request(args: argparse.Namespace) -> None:
 # rules load / list / get / delete
 # ---------------------------------------------------------------------------
 
-_SKIP_RULE_FILES = {
-    "test_atomic_rule.json",
-    "test_correlation_rule.json",
-    "test_detection_rule.json",
-}
+
+def _catalog_rule(rule: dict, *, arm: bool = False) -> dict:
+    """Every catalog entry point uses the same explicit response policy."""
+    from copy import deepcopy
+
+    prepared = deepcopy(rule)
+    if not prepared.get("rule_id") or prepared.get("rule_kind") not in {"signal", "correlation"}:
+        raise ValueError("missing rule_id or unsupported rule_kind")
+    if not arm:
+        prepared["response_module"] = ""
+        prepared["response_actions"] = []
+    prepared["source_type"] = "catalog-seed"
+    return prepared
+
+
+def _load_catalog(
+    url: str,
+    key: str,
+    files: list[Path],
+    *,
+    dry_run: bool = False,
+    arm: bool = False,
+    force: bool = False,
+) -> tuple[int, int, int]:
+    # Parse every document before starting writes. API validation remains authoritative.
+    candidates, skipped, failed = [], 0, 0
+    for path in files:
+        if path.name in FIXTURE_STUBS or path.relative_to(RULES_DIR).parts[0] == LIST_ROOT:
+            skipped += 1
+            continue
+        try:
+            rule = _catalog_rule(json.loads(path.read_text()), arm=arm)
+            rule["source_path"] = str(path.relative_to(RULES_DIR))
+            candidates.append(rule)
+        except (ValueError, TypeError, AttributeError):
+            print(err(f"  Invalid rule file: {path.name}"))
+            failed += 1
+    if failed:
+        return 0, skipped, failed
+    if dry_run:
+        for rule in candidates:
+            print(f"  [DRY] {rule['rule_id']}")
+        return len(candidates), skipped, 0
+    # Validate the whole batch before the first mutation; fail closed on old APIs.
+    for rule in candidates:
+        status, validation = _request("POST", "/rules/validate", url, key, json={"rule": rule})
+        if status != 200 or not isinstance(validation, dict) or validation.get("valid") is not True:
+            print(err(f"  Invalid rule: {rule['rule_id']}; no catalog writes attempted"))
+            failed += 1
+    if failed:
+        return 0, skipped, failed
+    loaded = 0
+    from urllib.parse import quote
+
+    for rule in candidates:
+        path = f"/rules/{quote(rule['rule_id'], safe='')}?rule_kind={rule['rule_kind']}"
+        status, current = _request("GET", path, url, key)
+        if status == 404:
+            expected = 0
+        elif status == 200 and isinstance(current, dict):
+            if current.get("source_type") not in {None, "", "catalog-seed"} and not force:
+                print(err(f"  {rule['rule_id']} belongs to another content source; skipped"))
+                failed += 1
+                continue
+            expected = int(current.get("rev") or 0)
+        else:
+            print(err(f"  Cannot read {rule['rule_id']}; no write attempted"))
+            failed += 1
+            continue
+        status, _ = _request("PUT", path, url, key, json={**rule, "expected_rev": expected})
+        if status in (200, 201):
+            loaded += 1
+        else:
+            print(err(f"  {rule['rule_id']}: HTTP {status}; no automatic retry"))
+            failed += 1
+    return loaded, skipped, failed
 
 
 def cmd_rules_load(args: argparse.Namespace) -> None:
-    cfg = _load_config()
-    url, key = _require_api(cfg)
-    _banner("Load Detection Rules")
-
-    # Recursive: rule files live in per-source subfolders (cloudtrail/,
-    # guardduty/, and any future source folder added the same way -- see
-    # docs/detection-rules.md#authoring-testing-and-loading) rather than
-    # flat in RULES_DIR itself.
-    files = sorted(path for path in RULES_DIR.rglob("*.json") if "lists" not in path.parts)
+    url, key = _require_api(_load_config())
+    files = catalog_files(RULES_DIR, include_fixture_stubs=True)
     if not files:
-        print(warn(f"  No rule files found in {RULES_DIR.relative_to(ROOT)}"))
+        print(warn("  No rule files found"))
         return
-
-    loaded = skipped = failed = 0
-
-    for path in files:
-        label = path.relative_to(RULES_DIR)
-        if path.name in _SKIP_RULE_FILES:
-            print(f"  {warn('[SKIP]')}  {label} (test stub)")
-            skipped += 1
-            continue
-
-        try:
-            rule = json.loads(path.read_text())
-        except json.JSONDecodeError as e:
-            print(f"  {err('[ERROR]')} {label} — invalid JSON: {e}")
-            failed += 1
-            continue
-
-        rule_id = rule.get("rule_id") or ""
-        rule_kind = rule.get("rule_kind") or ""
-        if not rule_id or not rule_kind:
-            print(f"  {err('[ERROR]')} {label} — missing rule_id or rule_kind")
-            failed += 1
-            continue
-
-        if args.dry_run:
-            print(f"  {info('[DRY]')}   {label}  ({rule_kind} / {rule_id})")
-            loaded += 1
-            continue
-
-        # PUT = upsert — safe to re-run
-        status, body = _request(
-            "PUT", f"/rules/{rule_id}?rule_kind={rule_kind}", url, key, json=rule
-        )
-        if status in (200, 201):
-            print(f"  {ok('[OK]')}    {label}  ({rule_kind} / {rule_id})")
-            loaded += 1
-        else:
-            # See _die_on_error's comment above -- rule JSON has no secret
-            # fields, and api.py's /rules error text is always generic.
-            # codeql[py/clear-text-logging-sensitive-data]
-            msg = body.get("message", body) if isinstance(body, dict) else body
-            print(f"  {err('[ERROR]')} {label} — HTTP {status}: {msg}")
-            failed += 1
-
-    print()
-    print(f"  Loaded  : {ok(str(loaded))}")
-    print(f"  Skipped : {str(skipped)}")
-    print(f"  Failed  : {err(str(failed)) if failed else str(failed)}")
-    print()
+    loaded, skipped, failed = _load_catalog(
+        url,
+        key,
+        files,
+        dry_run=args.dry_run,
+        arm=getattr(args, "with_response_modules", False),
+        force=getattr(args, "force_managed_overwrite", False),
+    )
+    print(f"  Loaded  : {loaded}\n  Skipped : {skipped}\n  Failed  : {failed}")
     if failed:
         sys.exit(1)
 
@@ -629,8 +712,11 @@ def _fetch_existing_settings(url: str, key: str, setting_id: str) -> tuple[dict,
     Returns empty dicts if the settings don't exist yet.
     """
     status, body = _request("GET", f"/settings/{setting_id}", url, key)
-    if status == 404 or not isinstance(body, dict):
+    if status == 404:
         return {"notifications_enabled": True}, {}
+    _die_on_error(status, body)
+    if not isinstance(body, dict):
+        raise ValueError("Invalid settings response; no write attempted")
     existing_channels = body.get("channels") or {}
     base_payload = {k: v for k, v in body.items() if k != "channels"}
     base_payload.setdefault("notifications_enabled", True)
@@ -665,7 +751,11 @@ def cmd_settings_set(args: argparse.Namespace) -> None:
 
     base_payload, existing_channels = _fetch_existing_settings(url, key, args.setting_id)
     merged_channels = _merge_channels(existing_channels, new_channels)
-    payload = {**base_payload, "channels": merged_channels}
+    payload = {
+        **base_payload,
+        "channels": merged_channels,
+        "expected_rev": int(base_payload.get("rev") or 0),
+    }
     if new_guardduty_notify:
         payload["guardduty_notify"] = _merge_guardduty_notify(
             base_payload.get("guardduty_notify") or {}, new_guardduty_notify
@@ -975,15 +1065,10 @@ def cmd_ir_actions_rollback(args: argparse.Namespace) -> None:
         print(warn(f"  No IR action recorded for detection: {args.detection_id}"))
         sys.exit(1)
     if status == 400:
-        # See _die_on_error's comment above -- api.py's rollback error
-        # text ("rollback not supported for this module", etc.) is
-        # always generic, never an echo of submitted data.
-        # codeql[py/clear-text-logging-sensitive-data]
-        print(err(f"  {body.get('message', body) if isinstance(body, dict) else body}"))
+        print(err("  Rollback request was rejected; inspect protected service logs."))
         sys.exit(1)
     if status == 409:
-        # codeql[py/clear-text-logging-sensitive-data]
-        print(warn(f"  {body.get('message', body) if isinstance(body, dict) else body}"))
+        print(warn("  Rollback conflicts with the current action state."))
         sys.exit(1)
     _die_on_error(status, body, "ir-actions rollback")
     print(ok(f"  Rollback enqueued for detection: {args.detection_id}"))
@@ -1008,16 +1093,17 @@ def cmd_test_local(args: argparse.Namespace) -> None:
 
     all_rules = []
     all_lists: dict[str, list] = {}
-    for p in sorted(RULES_DIR.rglob("*.json")):
+    for p in catalog_files(RULES_DIR, include_lists=True):
         try:
             r = json.loads(p.read_text())
             if r.get("rule_kind") == "signal":
                 all_rules.append(r)
             elif r.get("rule_kind") == "list":
                 all_lists[r["rule_id"]] = r.get("values", [])
-            elif "lists" in p.parts and r.get("list_id"):
+            elif p.relative_to(RULES_DIR).parts[0] == LIST_ROOT and r.get("list_id"):
                 all_lists[r["list_id"]] = {
                     "matcher": r.get("matcher", "exact"),
+                    "value_type": r.get("value_type", "string"),
                     "values": r.get("values", []),
                 }
         except json.JSONDecodeError as e:
@@ -1292,19 +1378,25 @@ def cmd_setup(args: argparse.Namespace) -> None:  # noqa: C901
 
 def _run_setup_wizard() -> None:  # noqa: C901
     cfg = _load_config()
+    cfg = {
+        **cfg,
+        "url": os.getenv("OPENCDR_API_URL") or cfg.get("url", ""),
+        "key": os.getenv("OPENCDR_API_KEY") or cfg.get("key", ""),
+    }
 
     # ── Step 1: API connection ────────────────────────────────────────────
     _step(1, "API Connection")
 
-    if cfg.get("url") or cfg.get("key"):
+    if os.getenv("OPENCDR_AUTH_MODE") == "iam":
+        url, key = _require_api(cfg)
+    elif cfg.get("url") or cfg.get("key"):
         print(f"  {info('Existing config found:')}")
-        print(f"    URL : {cfg.get('url', dim('(not set)'))}")
-        key_preview = (cfg.get("key") or "")[:8]
-        print(f"    Key : {key_preview}{'...' if key_preview else dim('(not set)')}")
+        print(f"    URL : {'configured' if cfg.get('url') else dim('(not set)')}")
+        print(f"    Key : {'legacy local key present' if cfg.get('key') else dim('(not stored)')}")
         print()
         if not _confirm("Reconfigure API connection?", default=False):
             url = cfg["url"]
-            key = cfg["key"]
+            key = cfg.get("key") or _prompt("API key", secret=True)
         else:
             url, key = _prompt_api_credentials(cfg)
     else:
@@ -1314,79 +1406,35 @@ def _run_setup_wizard() -> None:  # noqa: C901
 
     # ── Step 2: Test connection ───────────────────────────────────────────
     _step(2, "Testing Connection")
-    print(f"  Connecting to {dim(url)} …")
+    print("  Connecting to the configured API …")
 
     try:
-        status, body = _request("GET", "/status", url, key)
-    except Exception as e:
-        print(err(f"  Connection failed: {e}"))
+        status, _body = _request("GET", "/status", url, key)
+    except Exception:
+        print(err("  Connection failed; inspect protected service logs."))
         print("  Check the URL and key and try again.\n")
         sys.exit(1)
 
     if status != 200:
         print(err(f"  API returned HTTP {status}"))
-        if isinstance(body, dict):
-            # See _die_on_error's comment above -- /status's own error
-            # text is an auth/scope message, never an echo of the key
-            # or url just used to connect.
-            # codeql[py/clear-text-logging-sensitive-data]
-            print(f"  {body.get('message', body)}")
         sys.exit(1)
 
-    print(ok(f"  Connected!  Service: {body.get('service', '')}"))
+    print(ok("  Connected!"))
 
     # ── Step 3: Load rules ────────────────────────────────────────────────
     _step(3, "Detection Rules")
 
-    rule_files = [
-        p
-        for p in sorted(RULES_DIR.rglob("*.json"))
-        if p.name not in _SKIP_RULE_FILES and "lists" not in p.parts
-    ]
+    rule_files = catalog_files(RULES_DIR)
     print(f"  Found {len(rule_files)} rule file(s) in {dim(str(RULES_DIR.relative_to(ROOT)))}")
     print()
 
     if rule_files and _confirm("Load rules into your deployment now?", default=True):
         print()
-        # No skipped counter here (unlike cmd_rules_load's own copy of this
-        # loop) -- rule_files above is already pre-filtered against
-        # _SKIP_RULE_FILES, so there's no skip branch left inside this loop.
-        loaded = failed = 0
-        for path in rule_files:
-            label = path.relative_to(RULES_DIR)
-            try:
-                rule = json.loads(path.read_text())
-            except json.JSONDecodeError:
-                print(f"    {err('[ERROR]')} {label} — invalid JSON")
-                failed += 1
-                continue
+        loaded, _, failed = _load_catalog(url, key, rule_files)
+        print(f"  Loaded: {loaded}  Failed: {failed}")
+        if failed:
+            raise SystemExit(1)
 
-            rule_id = rule.get("rule_id") or ""
-            rule_kind = rule.get("rule_kind") or ""
-            if not rule_id or not rule_kind:
-                print(f"    {err('[ERROR]')} {label} — missing rule_id or rule_kind")
-                failed += 1
-                continue
-
-            s, b = _request("PUT", f"/rules/{rule_id}?rule_kind={rule_kind}", url, key, json=rule)
-            if s in (200, 201):
-                print(f"    {ok('[OK]')}  {label}")
-                loaded += 1
-            else:
-                # CodeQL flags this as clear-text logging of sensitive data --
-                # a generic taint match on "HTTP response body reaches print",
-                # not a real finding here: this is api.py's own /rules PUT
-                # validation error text (e.g. "unknown response_module"). The
-                # rule schema (rule_id/rule_kind/severity/conditions/
-                # response_module/playbook) has no secret field for this
-                # message to ever echo back.
-                # codeql[py/clear-text-logging-sensitive-data]
-                msg = b.get("message", b) if isinstance(b, dict) else b
-                print(f"    {err('[ERROR]')} {label} — {msg}")
-                failed += 1
-
-        print()
-        print(f"  Loaded: {ok(str(loaded))}  Failed: {err(str(failed)) if failed else str(failed)}")
     else:
         print(f"  {dim('Skipped. Run later with:')}  opencdr.py rules load")
 
@@ -1486,20 +1534,16 @@ def _run_setup_wizard() -> None:  # noqa: C901
         base_payload, existing_channels = _fetch_existing_settings(url, key, "global")
         merged = _merge_channels(existing_channels, channels)
         payload = {**base_payload, "channels": merged, "notifications_enabled": True}
-        s, b = _request("PUT", "/settings/global", url, key, json=payload)
+        s, _body = _request("PUT", "/settings/global", url, key, json=payload)
         if s in (200, 201):
             print(ok("\n  Notification settings saved."))
         else:
-            # This one's worth being explicit about, given `channels` here
-            # can carry real secrets (webhook URLs, auth headers) as
-            # *input*: checked api.py's actual validation errors
-            # (_normalize_settings_payload) directly rather than assuming
-            # -- every one is a static structural message naming a field
-            # ("channels.slack must be an object"), never an echo of the
-            # submitted value. Nothing secret for this print to leak.
-            # codeql[py/clear-text-logging-sensitive-data]
-            msg = b.get("message", b) if isinstance(b, dict) else b
-            print(warn(f"\n  Could not save notification settings: {msg}"))
+            print(
+                warn(
+                    f"\n  Could not save notification settings (HTTP {s}); "
+                    "inspect protected service logs."
+                )
+            )
     else:
         print(
             f"  {dim('Skipped. Configure later with:')}  opencdr.py settings set --slack-webhook <url> / --enable-securityhub"
@@ -1535,17 +1579,20 @@ def _prompt_api_credentials(cfg: dict) -> tuple[str, str]:
     if not url:
         print(err("  URL is required."))
         sys.exit(1)
-    if not url.startswith("http"):
-        print(warn("  Warning: URL does not start with http/https"))
+    try:
+        url = _normalize_api_url(url)
+    except ValueError as exc:
+        print(err(f"  Invalid API URL: {exc}"))
+        sys.exit(1)
 
     key = _prompt("API key", secret=True)
     if not key:
         print(err("  API key is required."))
         sys.exit(1)
 
-    _save_config({**cfg, "url": url.rstrip("/"), "key": key})
-    print(ok("  Credentials saved."))
-    return url.rstrip("/"), key
+    _save_config(url)
+    print(ok("  API URL saved; API key retained only for this process."))
+    return url, key
 
 
 # ---------------------------------------------------------------------------
@@ -1645,6 +1692,14 @@ def _build_parser() -> argparse.ArgumentParser:
 
     rll = rl_sub.add_parser("load", help="Load local rule files via API")
     rll.add_argument("--dry-run", action="store_true", help="Preview without writing")
+    rll.add_argument(
+        "--with-response-modules", action="store_true", help="Explicitly include response actions"
+    )
+    rll.add_argument(
+        "--force-managed-overwrite",
+        action="store_true",
+        help="Allow replacing other managed content with revision guards",
+    )
     rll.set_defaults(func=cmd_rules_load)
 
     rls = rl_sub.add_parser("list", help="List rules")

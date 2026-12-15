@@ -75,12 +75,15 @@ def test_pop_expected_rev_rejects_non_int():
         api._pop_expected_rev({"expected_rev": "nope"})
 
 
-def test_put_with_rev_unguarded_is_unconditional():
+def test_legacy_put_advances_the_existing_revision():
     table = MagicMock()
-    item = {"rule_id": "x"}
+    item = {"rule_kind": "signal", "rule_id": "x"}
+    table.get_item.return_value = {"Item": {**item, "rev": 7}}
     out = api._put_with_rev(table, item, None)
-    table.put_item.assert_called_once_with(Item=item)
-    assert "rev" not in out
+    assert out["rev"] == 8
+    assert (
+        table.put_item.call_args.kwargs["ConditionExpression"].get_expression()["values"][-1] == 7
+    )
 
 
 def test_put_with_rev_zero_requires_absent_rev():
@@ -149,7 +152,7 @@ def test_rule_update_guarded_success_bumps_rev():
     assert "expected_rev" not in table.put_item.call_args.kwargs["Item"]
 
 
-def test_rule_update_unguarded_is_unconditional():
+def test_legacy_rule_update_keeps_a_revision_fence():
     with patch.object(api, "detection_rules_table") as table:
         table.put_item.return_value = {}
         api.lambda_handler(
@@ -162,7 +165,7 @@ def test_rule_update_unguarded_is_unconditional():
             ),
             make_context(),
         )
-    assert "ConditionExpression" not in table.put_item.call_args.kwargs
+    assert "ConditionExpression" in table.put_item.call_args.kwargs
 
 
 # ---------------------------------------------------------------------------

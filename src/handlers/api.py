@@ -18,6 +18,7 @@ import regex
 from boto3.dynamodb.conditions import Attr, Key
 
 from ..domain.detection_lists import validate_list_document
+from ..domain.management_auth import ACCESS_SCOPES, access_mode, armed, normalize_iam_event
 from ..domain.response_actions import validate_response_actions
 from ..domain.rule_management import (
     RULE_CONTRACT_VERSION,
@@ -25,7 +26,7 @@ from ..domain.rule_management import (
     rule_contract,
     validate_candidate,
 )
-from ..domain.rule_release import plan_release, validate_manifest
+from ..domain.rule_release import plan_digest, plan_release, validate_manifest
 from ..domain.rule_schema import (
     ALLOWED_CONDITION_OPS,
     ALLOWED_FIELD_ROOTS,
@@ -36,6 +37,7 @@ from ..domain.rule_schema import (
     MAX_TIME_WINDOW_SECONDS,
     MIN_THRESHOLD,
     MIN_TIME_WINDOW_SECONDS,
+    SUPPORTED_RULE_CONTRACT_VERSIONS,
 )
 from ..domain.rule_schema import (
     LIST_CONDITION_OPS as _LIST_CONDITION_OPS,
@@ -46,6 +48,11 @@ from ..domain.rule_schema import (
 from ..domain.rule_schema import (
     REGEX_CONDITION_OPS as _REGEX_CONDITION_OPS,
 )
+from ..domain.rule_tags import (
+    normalize_rule_tags,
+    parse_rule_tag_selection,
+    rule_matches_tag_filter,
+)
 from ..domain.settings_secrets import (
     SECRET_CHANNEL_FIELDS,
     is_ssm_ref,
@@ -54,7 +61,9 @@ from ..domain.settings_secrets import (
     ssm_ref,
     ssm_ref_param_name,
 )
+from ..infra.detection_feed import DetectionFeed, FeedStorageError, RetentionGap, payload_bucket
 from ..infra.detection_rules_repository import unpack_rule_body
+from ..infra.metrics import emit_metric
 from ..infra.xray_setup import patch_boto3
 
 patch_boto3()
@@ -99,11 +108,16 @@ ir_actions_table = ddb.Table(IR_ACTIONS_TABLE_NAME)
 SERVICE = os.getenv("SERVICE_NAME", "OPENCDR-API")
 PRODUCT = os.getenv("OPENCDR_PRODUCT", "OpenCDR Core")
 CORE_VERSION = os.getenv("OPENCDR_CORE_VERSION", "0.0.0-unknown")
-MANAGEMENT_CONTRACT_VERSION = os.getenv("OPENCDR_MANAGEMENT_CONTRACT_VERSION", "2.0.0")
+MANAGEMENT_CONTRACT_VERSION = os.getenv("OPENCDR_MANAGEMENT_CONTRACT_VERSION", "2.1.0")
 SECURITY_PROFILE = os.getenv("OPENCDR_SECURITY_PROFILE", "standard")
 DEPLOYMENT_STAGE = os.getenv("STAGE", "dev")
 DEPLOYMENT_ACCOUNT_ID = os.getenv("OPENCDR_ACCOUNT_ID", "")
 DEPLOYMENT_HOME_REGION = os.getenv("OPENCDR_HOME_REGION", os.getenv("AWS_REGION", ""))
+
+
+def _optional_boolean(name: str) -> bool | None:
+    value = os.getenv(name)
+    return value == "true" if value in ("true", "false") else None
 
 
 def _strict_rule_validation() -> bool:
@@ -190,7 +204,219 @@ _key_scope_cache: dict[str, tuple[frozenset[str], float]] = {}
 # ---------------------------------------------------------------------------
 
 
+def _caller_scopes(event: dict) -> frozenset:
+    mode = access_mode()
+    return (
+        ACCESS_SCOPES.get(mode, frozenset())
+        if mode != "legacy"
+        else _get_key_scopes(_get_api_key_id(event))
+    )
+
+
+def _response_sensitive(path: str, body: dict, qs: dict) -> bool:
+    from ..domain.management_auth import response_effects
+
+    if path.startswith("/rule-releases/"):
+        if not validate_manifest(body)["valid"]:
+            raise ValueError("Invalid rule release manifest")
+        existing = _all_stored_rules()
+        return bool(response_effects(existing, plan_release(existing, body)))
+    if path == "/rules" or path.startswith("/rules/"):
+        if armed(body):
+            return True
+        kind = body.get("rule_kind") or qs.get("rule_kind", "signal")
+        identity = path.split("/")[2] if path.startswith("/rules/") else body.get("rule_id")
+        if path.startswith("/rules/"):
+            current = detection_rules_table.get_item(
+                Key={"rule_kind": kind, "rule_id": identity}, ConsistentRead=True
+            ).get("Item")
+            if current and armed(unpack_rule_body(current)):
+                return True
+        return bool(
+            response_effects(
+                _all_stored_rules(),
+                [{"rule_kind": kind, "rule_id": identity, "action": "update", "payload": body}],
+            )
+        )
+    if path == "/lists" or path.startswith("/lists/"):
+        identity = path.split("/")[2] if path.startswith("/lists/") else body.get("list_id")
+        return bool(
+            response_effects(
+                _all_stored_rules(),
+                [{"rule_kind": "list", "rule_id": identity, "action": "update", "payload": body}],
+            )
+        )
+    return False
+
+
+def _configuration_status() -> dict:
+    if os.getenv("OPENCDR_REVISION_TRACKING") != "true":
+        return {"supported": False}
+    item = (
+        detection_rules_table.get_item(
+            Key={"rule_kind": "_meta", "rule_id": "management"}, ConsistentRead=True
+        ).get("Item")
+        or {}
+    )
+    active = any(float(expiry) > time.time() for expiry in item.get("inflight", {}).values())
+    return {
+        "supported": True,
+        "generation": item.get("generation", "initial"),
+        "writing": active,
+        "updated_at": item.get("updated_at"),
+    }
+
+
+def _configuration_write(token: str, *, complete: bool = False) -> None:
+    key = {"rule_kind": "_meta", "rule_id": "management"}
+    if not complete:
+        # Initialize the map separately; conditional creation never resets an epoch.
+        try:
+            detection_rules_table.put_item(
+                Item={**key, "inflight": {}}, ConditionExpression=Attr("rule_id").not_exists()
+            )
+        except Exception as error:
+            if "ConditionalCheckFailed" not in repr(error):
+                raise
+    expression = "SET generation = :generation, updated_at = :now"
+    values: dict[str, Any] = {
+        ":generation": str(uuid.uuid4()),
+        ":now": datetime.now(UTC).isoformat(),
+    }
+    if complete:
+        expression += " REMOVE inflight.#token"
+    else:
+        expression += ", inflight.#token = :expires"
+        values[":expires"] = int(time.time()) + 60
+    detection_rules_table.update_item(
+        Key=key,
+        UpdateExpression=expression,
+        ExpressionAttributeNames={"#token": token},
+        ExpressionAttributeValues=values,
+    )
+
+
 def lambda_handler(event, context):
+    mode = access_mode()
+    if mode != "legacy":
+        try:
+            event = normalize_iam_event(event)
+            method, path = _get_http_method(event), _get_path(event)
+            if os.getenv("CASE_TABLE_NAME") and mode in {
+                "observer",
+                "triage",
+                "operator",
+                "responder",
+                "administrator",
+            }:
+                from ..management.case_contract import CaseError
+                from ..management.delegation import require_assertion
+
+                try:
+                    require_assertion(
+                        boto3.client("dynamodb"),
+                        os.environ["CASE_TABLE_NAME"],
+                        event.get("requestContext", {}).get("identity", {}),
+                        method,
+                        path,
+                    )
+                except CaseError as error:
+                    return _response(error.status, {"code": error.code})
+            if path == "/delegated" or path.startswith("/identity/"):
+                from .identity import handle
+
+                return handle(
+                    event,
+                    context,
+                    mode=mode,
+                    owner={
+                        "account_id": DEPLOYMENT_ACCOUNT_ID,
+                        "home_region": DEPLOYMENT_HOME_REGION,
+                        "stage": DEPLOYMENT_STAGE,
+                    },
+                    callback=lambda_handler,
+                )
+            if mode == "delivery" and not (
+                method == "GET"
+                and path in {"/status", "/detections/feed"}
+                or path.startswith("/detections/consumers/")
+                and method in {"GET", "POST"}
+            ):
+                return _response(
+                    403, {"message": "Delivery access is limited to its own feed receipts"}
+                )
+            scopes = _caller_scopes(event)
+            required = _required_scope_for(method, path)
+            if required and required not in scopes:
+                return _response(403, {"message": "IAM entry point does not permit this operation"})
+            if method != "GET":
+                body = _parse_json_body(event)
+                if not isinstance(body, dict):
+                    raise ValueError("Request body must be an object")
+                qs = event.get("queryStringParameters") or {}
+                preview = path in {"/rules/validate", "/rules/evaluate", "/rule-releases/plan"}
+                if (
+                    not preview
+                    and "responses" not in scopes
+                    and _response_sensitive(path, body, qs)
+                ):
+                    return _response(
+                        403, {"message": "Response authority is required for this change"}
+                    )
+                if method in {"PUT", "DELETE"} and "expected_rev" not in (
+                    qs if method == "DELETE" else body
+                ):
+                    return _response(428, {"message": "expected_rev is required"})
+                if path == "/rule-releases/apply" and not body.get("expected_plan_digest"):
+                    return _response(
+                        428, {"message": "Review a plan and supply expected_plan_digest"}
+                    )
+        except PermissionError as error:
+            return _response(403, {"message": str(error)})
+        except (ValueError, TypeError) as error:
+            return _response(400, {"message": str(error)})
+    elif os.getenv("OPENCDR_LEGACY_API_ENABLED", "true") != "true":
+        return _response(
+            403, {"message": "Legacy API keys are disabled; use IAM management access"}
+        )
+    path, method = _get_path(event), _get_http_method(event)
+    from .reviewed_mutations import enforced, protected
+
+    if enforced() and protected(method, path):
+        return _response(
+            428,
+            {
+                "code": "reviewed_execution_required",
+                "message": "Propose and approve the exact operation, then execute its review.",
+            },
+        )
+    track = (
+        os.getenv("OPENCDR_REVISION_TRACKING") == "true"
+        and method != "GET"
+        and path not in {"/rules/validate", "/rules/evaluate", "/rule-releases/plan"}
+        and any(
+            path == prefix or path.startswith(prefix + "/")
+            for prefix in (
+                "/rules",
+                "/lists",
+                "/settings",
+                "/ir-roles",
+                "/integrations",
+                "/rule-releases",
+            )
+        )
+    )
+    if not track or (_required_scope_for(method, path) not in _caller_scopes(event)):
+        return _dispatch(event, context)
+    token = uuid.uuid4().hex
+    _configuration_write(token)
+    try:
+        return _dispatch(event, context)
+    finally:
+        _configuration_write(token, complete=True)
+
+
+def _dispatch(event, context):
     request_id = getattr(context, "aws_request_id", None)
 
     method = _get_http_method(event)
@@ -198,8 +424,19 @@ def lambda_handler(event, context):
     qs = event.get("queryStringParameters") or {}
     path_params = event.get("pathParameters") or {}
 
+    if access_mode() == "integration" and not (
+        (method == "GET" and path == "/status")
+        or (method == "POST" and re.fullmatch(r"/cases/[a-f0-9]{32}/external-status", path))
+        or (
+            method == "POST"
+            and re.fullmatch(
+                r"/cases/[a-f0-9]{32}/provider-effects/[a-f0-9]{32}/(?:claim|complete)", path
+            )
+        )
+    ):
+        return _response(403, {"code": "connector_report_only"})
     required_scope = _required_scope_for(method, path)
-    if required_scope and required_scope not in _get_key_scopes(_get_api_key_id(event)):
+    if required_scope and required_scope not in _caller_scopes(event):
         return _response(
             403,
             {
@@ -209,6 +446,261 @@ def lambda_handler(event, context):
         )
 
     try:
+        if path == "/configuration/flags":
+            from ..management.configuration_flags import catalog
+
+            if method != "GET" or qs:
+                return _response(405, {"code": "method_not_allowed"})
+            if access_mode() not in {"observer", "operator", "responder", "administrator"}:
+                return _response(403, {"code": "flags_require_iam"})
+            return _response(
+                200,
+                {
+                    **catalog(),
+                    "deployment": {
+                        "account_id": DEPLOYMENT_ACCOUNT_ID,
+                        "home_region": DEPLOYMENT_HOME_REGION,
+                        "stage": DEPLOYMENT_STAGE,
+                    },
+                },
+                compact=True,
+            )
+        if path == "/configuration/ownership":
+            from .configuration_ownership import current
+
+            if access_mode() not in {"observer", "operator", "responder", "administrator"}:
+                return _response(403, {"code": "ownership_requires_iam"})
+            if method != "GET" or qs:
+                return _response(405, {"code": "method_not_allowed"})
+            _, ownership = current()
+            return _response(
+                200,
+                {
+                    "ownership": {
+                        key: value
+                        for key, value in (ownership or {"rev": 0, "bindings": {}}).items()
+                        if key not in {"rule_kind", "rule_id"}
+                    },
+                    "default_mode": "local",
+                    "review_policy_owner": "core",
+                    "deployment": {
+                        "account_id": DEPLOYMENT_ACCOUNT_ID,
+                        "home_region": DEPLOYMENT_HOME_REGION,
+                        "stage": DEPLOYMENT_STAGE,
+                    },
+                },
+                compact=True,
+            )
+        if path == "/configuration/inventory":
+            from ..management.case_contract import CaseError
+            from .configuration_inventory import inventory
+
+            if access_mode() not in {"observer", "operator", "responder", "administrator"}:
+                return _response(403, {"code": "configuration_inventory_requires_iam"})
+            if method != "GET":
+                return _response(405, {"code": "method_not_allowed"})
+            owner = {
+                "account_id": DEPLOYMENT_ACCOUNT_ID,
+                "home_region": DEPLOYMENT_HOME_REGION,
+                "stage": DEPLOYMENT_STAGE,
+            }
+            try:
+                return _response(
+                    200,
+                    {
+                        **inventory(qs, owner, settings_table, _configuration_status),
+                        "deployment": owner,
+                    },
+                    compact=True,
+                )
+            except CaseError as error:
+                return _response(error.status, {"code": error.code})
+        if path in {"/detection-packages", "/detection-packages/setup"}:
+            from .detection_packages import handle
+
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event),
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+                {
+                    "account_id": DEPLOYMENT_ACCOUNT_ID,
+                    "home_region": DEPLOYMENT_HOME_REGION,
+                    "stage": DEPLOYMENT_STAGE,
+                },
+            )
+            return _response(code, payload, compact=True)
+        if path in {"/review-policy", "/reviews"} or path.startswith(
+            ("/review-grants/", "/reviews/")
+        ):
+            from .approvals import handle
+
+            owner = {
+                "account_id": DEPLOYMENT_ACCOUNT_ID,
+                "home_region": DEPLOYMENT_HOME_REGION,
+                "stage": DEPLOYMENT_STAGE,
+            }
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event) if method in {"POST", "PUT"} else {},
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+                owner,
+            )
+            return _response(code, {**payload, "deployment": owner}, compact=True)
+        if path.startswith("/library/"):
+            from .library import handle
+
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event) if method in {"POST", "PUT"} else {},
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+            )
+            return _response(
+                code,
+                {
+                    **payload,
+                    "deployment": {
+                        "account_id": DEPLOYMENT_ACCOUNT_ID,
+                        "home_region": DEPLOYMENT_HOME_REGION,
+                        "stage": DEPLOYMENT_STAGE,
+                    },
+                },
+                compact=True,
+            )
+        if path in {"/cases", "/case-access"} or path.startswith(
+            ("/cases/", "/case-integrations/")
+        ):
+            from .cases import handle
+
+            owner = {
+                "account_id": DEPLOYMENT_ACCOUNT_ID,
+                "home_region": DEPLOYMENT_HOME_REGION,
+                "stage": DEPLOYMENT_STAGE,
+            }
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event) if method in {"PUT", "POST"} else {},
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+                owner,
+            )
+            return _response(code, {**payload, "deployment": owner}, compact=True)
+        if path in {"/detections/outcomes", "/detections/outcomes/history"}:
+            if access_mode() == "legacy":
+                return _response(403, {"code": "outcomes_require_iam"})
+            if method != "GET":
+                return _response(405, {"code": "method_not_allowed"})
+            from ..infra.response_outcomes import handle
+
+            code, payload = handle(path, qs)
+            return _response(
+                code,
+                {
+                    **payload,
+                    "deployment": {
+                        "account_id": DEPLOYMENT_ACCOUNT_ID,
+                        "home_region": DEPLOYMENT_HOME_REGION,
+                        "stage": DEPLOYMENT_STAGE,
+                    },
+                },
+                compact=True,
+            )
+        if path in {"/detections/handling", "/detections/handling/history"}:
+            if access_mode() == "legacy":
+                return _response(403, {"code": "handling_requires_iam"})
+            from .detection_handling import handle
+
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event) if method == "PUT" else {},
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+            )
+            payload["deployment"] = {
+                "account_id": DEPLOYMENT_ACCOUNT_ID,
+                "home_region": DEPLOYMENT_HOME_REGION,
+                "stage": DEPLOYMENT_STAGE,
+            }
+            return _response(code, payload, compact=True)
+        if path == "/detections/storage" or path.startswith("/detections/recoveries/"):
+            if access_mode() == "legacy" or (method != "GET" and access_mode() != "administrator"):
+                return _response(403, {"code": "feed_recovery_administrator_required"})
+            from .detection_recovery import handle
+
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event) if method == "POST" else {},
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+            )
+            payload["deployment"] = {
+                "account_id": DEPLOYMENT_ACCOUNT_ID,
+                "home_region": DEPLOYMENT_HOME_REGION,
+                "stage": DEPLOYMENT_STAGE,
+            }
+            return _response(code, payload, compact=True)
+        if path.startswith("/detections/handoffs/"):
+            if access_mode() == "legacy" or (method != "GET" and access_mode() != "administrator"):
+                return _response(403, {"code": "handoff_administrator_required"})
+            from .detection_handoffs import handle
+
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event) if method == "POST" else {},
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+            )
+            payload["deployment"] = {
+                "account_id": DEPLOYMENT_ACCOUNT_ID,
+                "home_region": DEPLOYMENT_HOME_REGION,
+                "stage": DEPLOYMENT_STAGE,
+            }
+            return _response(code, payload, compact=True)
+        if path.startswith("/detections/backfills/"):
+            if access_mode() == "legacy" or (method != "GET" and access_mode() != "administrator"):
+                return _response(403, {"code": "backfill_administrator_required"})
+            from .detection_backfill import handle
+
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event) if method == "POST" else {},
+                qs,
+                {
+                    "account_id": DEPLOYMENT_ACCOUNT_ID,
+                    "home_region": DEPLOYMENT_HOME_REGION,
+                    "stage": DEPLOYMENT_STAGE,
+                },
+                (event.get("requestContext") or {}).get("identity") or {},
+            )
+            return _response(code, payload, compact=True)
+        if path.startswith("/detections/consumers/"):
+            if access_mode() != "delivery":
+                return _response(403, {"code": "delivery_access_required"})
+            from .detection_consumers import handle
+
+            code, payload = handle(
+                method,
+                path,
+                _parse_json_body(event) if method == "POST" else {},
+                qs,
+                (event.get("requestContext") or {}).get("identity") or {},
+            )
+            payload["deployment"] = {
+                "account_id": DEPLOYMENT_ACCOUNT_ID,
+                "home_region": DEPLOYMENT_HOME_REGION,
+                "stage": DEPLOYMENT_STAGE,
+            }
+            return _response(code, payload, compact=True)
         if path == "/integrations" or path.startswith("/integrations/"):
             from .integration_api import handle
 
@@ -219,6 +711,65 @@ def lambda_handler(event, context):
         # ------------------------------------------------------------------
         # /status
         # ------------------------------------------------------------------
+        if path == "/detections/feed" and method == "GET":
+            if access_mode() == "legacy":
+                return _response(
+                    403, {"message": "The detection feed requires IAM management access"}
+                )
+            table = os.getenv("DETECTION_FEED_TABLE_NAME")
+            if not table:
+                return _response(
+                    503,
+                    {
+                        "code": "capability_unavailable",
+                        "message": "Detection feed is not installed",
+                    },
+                )
+            feed = DetectionFeed(
+                boto3.client("dynamodb"),
+                table,
+                s3=boto3.client("s3"),
+                bucket=payload_bucket(),
+                retention_days=int(os.getenv("DETECTION_FEED_RETENTION_DAYS", "7")),
+            )
+            try:
+                page = feed.page(
+                    cursor=qs.get("cursor"),
+                    limit=int(qs.get("limit", "100")),
+                    start=qs.get("start", "earliest"),
+                )
+            except RetentionGap as gap:
+                emit_metric("DetectionFeedRetentionGaps")
+                return _response(
+                    410,
+                    {"code": "retention_gap", "message": str(gap), "head_cursor": gap.head_cursor},
+                )
+            page["deployment"] = {
+                "account_id": DEPLOYMENT_ACCOUNT_ID,
+                "home_region": DEPLOYMENT_HOME_REGION,
+                "stage": DEPLOYMENT_STAGE,
+            }
+            emit_metric("DetectionFeedRecordsRead", len(page["items"]))
+            return _response(200, page, compact=True)
+        if path in {"/detections", "/detections/summary", "/detections/detail"} and method == "GET":
+            if not os.getenv("OPENCDR_MANAGEMENT_ACCESS"):
+                return _response(
+                    403, {"message": "Detection queries require IAM management access"}
+                )
+            from .detection_queries import handle
+
+            code, result = handle(
+                path,
+                qs,
+                {
+                    "account_id": DEPLOYMENT_ACCOUNT_ID,
+                    "home_region": DEPLOYMENT_HOME_REGION,
+                    "stage": DEPLOYMENT_STAGE,
+                },
+            )
+            emit_metric("DetectionIndexQueries", result.get("index_queries", 0))
+            emit_metric("DetectionIndexRecordsEvaluated", result.get("evaluated_records", 0))
+            return _response(code, result, compact=True)
         if path == "/status" and method == "GET":
             return _response(
                 200,
@@ -229,6 +780,20 @@ def lambda_handler(event, context):
                     "core_version": CORE_VERSION,
                     "management_contract_version": MANAGEMENT_CONTRACT_VERSION,
                     "security_profile": SECURITY_PROFILE,
+                    "features": {
+                        "archive_enabled": _optional_boolean("OPENCDR_ARCHIVE_ENABLED"),
+                        "xray_enabled": _optional_boolean("OPENCDR_XRAY_ENABLED"),
+                    },
+                    "configuration": {"supported": False}
+                    if access_mode() == "integration"
+                    else _configuration_status(),
+                    "management_api": {
+                        "auth_mode": access_mode(),
+                        "quota_applies": access_mode() == "legacy",
+                        "monthly_quota": int(os.environ["OPENCDR_MANAGEMENT_MONTHLY_QUOTA"])
+                        if os.getenv("OPENCDR_MANAGEMENT_MONTHLY_QUOTA", "").isdigit()
+                        else None,
+                    },
                     "deployment": {
                         "stage": DEPLOYMENT_STAGE,
                         "account_id": DEPLOYMENT_ACCOUNT_ID,
@@ -236,13 +801,98 @@ def lambda_handler(event, context):
                     },
                     "capabilities": {
                         "account_local": True,
+                        "configuration_flags": "1.0.0",
+                        "configuration_ownership": "1.0.0",
+                        "case_extensions": "1.0.0" if os.getenv("CASE_TABLE_NAME") else False,
+                        "provider_effect_claims": "1.0.0"
+                        if os.getenv("CASE_TABLE_NAME")
+                        else False,
+                        "case_merge": "1.0.0" if os.getenv("CASE_TABLE_NAME") else False,
+                        "case_tuning": "1.0.0"
+                        if os.getenv("CASE_TABLE_NAME")
+                        and os.getenv("LIBRARY_TABLE_NAME")
+                        and os.getenv("LIBRARY_BUCKET")
+                        else False,
+                        "routing_delivery": "1.0.0"
+                        if os.getenv("CASE_TABLE_NAME") and os.getenv("DETECTION_FEED_TABLE_NAME")
+                        else False,
+                        "routing_scheduler": False,
                         "multi_region_forwarding": True,
                         "configuration_bundles": True,
                         "alert_schema": "opencdr.alert/1.0.0",
                         "rule_contract": RULE_CONTRACT_VERSION,
+                        "supported_rule_contract_versions": list(SUPPORTED_RULE_CONTRACT_VERSIONS),
                         "immutable_rule_releases": True,
                         "reusable_detection_lists": True,
                         "runtime_rule_verification": True,
+                        "detection_engineering_evidence": "1.0.0",
+                        "ir_role_revision_guards": True,
+                        "reviewed_rule_releases": True,
+                        "guarded_deletes": True,
+                        "iam_management": True,
+                        "review_preflight": "1.0.0"
+                        if os.getenv("CASE_TABLE_NAME")
+                        and os.getenv("OPENCDR_REVIEW_ENFORCEMENT") == "true"
+                        and os.getenv("OPENCDR_REVISION_TRACKING") == "true"
+                        else False,
+                        "context_list_scope": "1.0.0"
+                        if os.getenv("CASE_TABLE_NAME")
+                        and os.getenv("OPENCDR_REVIEW_ENFORCEMENT") == "true"
+                        and os.getenv("OPENCDR_REVISION_TRACKING") == "true"
+                        else False,
+                        "reviewed_mutations": "1.0.0"
+                        if os.getenv("OPENCDR_REVIEW_ENFORCEMENT") == "true"
+                        and os.getenv("OPENCDR_REVISION_TRACKING") == "true"
+                        else False,
+                        "configuration_inventory": "1.0.0"
+                        if os.getenv("OPENCDR_REVISION_TRACKING") == "true"
+                        and os.getenv("INGESTION_TABLE_NAME")
+                        else False,
+                        "response_authority": True,
+                        "stable_detection_identity": "opencdr.detection-id/1",
+                        "detection_backfill": "1.0.0"
+                        if os.getenv("DETECTION_FEED_TABLE_NAME")
+                        else None,
+                        "detection_feed_recovery": "1.0.0"
+                        if os.getenv("DETECTION_FEED_TABLE_NAME")
+                        else None,
+                        "detection_activation": "1.0.0"
+                        if os.getenv("DETECTION_ACTIVATION_REQUIRED") == "true"
+                        else None,
+                        "detection_consumer_handoff": "1.0.0"
+                        if os.getenv("DETECTION_FEED_TABLE_NAME")
+                        else False,
+                        "detection_consumers": "1.0.0"
+                        if os.getenv("DETECTION_FEED_TABLE_NAME")
+                        else None,
+                        "detection_queries": "1.0.0"
+                        if os.getenv("DETECTION_FEED_TABLE_NAME")
+                        else None,
+                        "response_outcomes": "1.0.0" if os.getenv("CASE_TABLE_NAME") else None,
+                        "trusted_identity": "1.0.0" if os.getenv("CASE_TABLE_NAME") else None,
+                        "case_external_status": "1.0.0" if os.getenv("CASE_TABLE_NAME") else None,
+                        "active_case_lookup": "1.0.0" if os.getenv("CASE_TABLE_NAME") else None,
+                        "library_quality": "1.0.0"
+                        if os.getenv("LIBRARY_TABLE_NAME") and os.getenv("LIBRARY_BUCKET")
+                        else None,
+                        "content_library": "1.0.0"
+                        if os.getenv("LIBRARY_TABLE_NAME") and os.getenv("LIBRARY_BUCKET")
+                        else None,
+                        "library_rule_tags": "1.0.0"
+                        if os.getenv("LIBRARY_TABLE_NAME") and os.getenv("LIBRARY_BUCKET")
+                        else None,
+                        "library_release_snapshots": "1.0.0"
+                        if os.getenv("LIBRARY_TABLE_NAME") and os.getenv("LIBRARY_BUCKET")
+                        else None,
+                        "operational_cases": "1.0.0"
+                        if os.getenv("CASE_TABLE_NAME") and os.getenv("CASE_EVIDENCE_BUCKET")
+                        else None,
+                        "detection_handling": "1.0.0"
+                        if os.getenv("DETECTION_FEED_TABLE_NAME")
+                        else None,
+                        "detection_feed": "1.2.0"
+                        if os.getenv("DETECTION_FEED_TABLE_NAME")
+                        else None,
                     },
                     "lambda_name": LAMBDA_NAME,
                     "time": datetime.now(UTC).isoformat(),
@@ -309,7 +959,7 @@ def lambda_handler(event, context):
                     list_id, _parse_json_body(event), _get_api_key_id(event)
                 )
             if method == "DELETE":
-                return _handle_delete_detection_list(list_id)
+                return _handle_delete_detection_list(list_id, qs)
 
         # ------------------------------------------------------------------
         # /rules (list/create; legacy rule_kind=list records are read-only)
@@ -323,7 +973,17 @@ def lambda_handler(event, context):
         # exposed route, not just a subset.
         # ------------------------------------------------------------------
         if path == "/rules/schema" and method == "GET":
-            return _response(200, rule_contract())
+            schema = rule_contract()
+            if access_mode() != "legacy":
+                schema = {
+                    **schema,
+                    "deployment": {
+                        "account_id": DEPLOYMENT_ACCOUNT_ID,
+                        "home_region": DEPLOYMENT_HOME_REGION,
+                        "stage": DEPLOYMENT_STAGE,
+                    },
+                }
+            return _response(200, schema)
 
         if path == "/rules/validate" and method == "POST":
             body = _parse_json_body(event)
@@ -354,9 +1014,13 @@ def lambda_handler(event, context):
                 if isinstance(value, list):
                     parsed_evaluation_lists[list_id] = value
                 elif isinstance(value, dict):
-                    parsed_evaluation_lists[list_id] = validate_list_document(
-                        value, force_list_id=list_id
-                    )
+                    snapshot = validate_list_document(value, force_list_id=list_id)
+                    if "version" in value:
+                        version = value["version"]
+                        if type(version) is not int or not 1 <= version <= 9007199254740991:
+                            raise ValueError("list snapshot version must be a positive integer")
+                        snapshot["version"] = version
+                    parsed_evaluation_lists[list_id] = snapshot
                 else:
                     raise ValueError(
                         "lists values must be arrays or objects with matcher and values"
@@ -427,7 +1091,7 @@ def lambda_handler(event, context):
                 body = _parse_json_body(event)
                 return _handle_upsert_settings(setting_id, body, _get_api_key_id(event))
             if method == "DELETE":
-                return _handle_delete_settings(setting_id)
+                return _handle_delete_settings(setting_id, qs)
 
         # ------------------------------------------------------------------
         # /ir-roles (which IAM role the responder assumes, per AWS account)
@@ -454,7 +1118,7 @@ def lambda_handler(event, context):
                 body = _parse_json_body(event)
                 return _handle_upsert_ir_role(account_id, body, _get_api_key_id(event))
             if method == "DELETE":
-                return _handle_delete_ir_role(account_id)
+                return _handle_delete_ir_role(account_id, qs)
 
         # ------------------------------------------------------------------
         # /ir-actions (executed IR actions + rollback)
@@ -477,10 +1141,18 @@ def lambda_handler(event, context):
 
         return _response(404, {"message": f"Route {method} {path} not found"})
 
+    except FeedStorageError as error:
+        return _response(error.status, {"code": error.code})
+    except OptimisticLockError:
+        return _response(409, {"message": "Resource revision changed; no delete performed"})
     except ValueError as ve:
         return _response(400, {"message": str(ve), "request_id": request_id})
-    except Exception as e:
-        return _response(500, {"message": repr(e), "request_id": request_id})
+    except Exception:
+        _log.exception("Unhandled API request failure", extra={"request_id": request_id})
+        return _response(
+            500,
+            {"message": "Internal server error", "request_id": request_id},
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -504,8 +1176,38 @@ def _get_path(event: dict) -> str:
 
 def _required_scope_for(method: str, path: str) -> str | None:
     """Which scope a route needs, or None if any valid key may call it."""
+    if path in {"/configuration/inventory", "/configuration/ownership", "/configuration/flags"}:
+        return "read" if method == "GET" else "settings"
     if path in ("/status", "/help"):
         return None
+    if path == "/review-policy" or path.startswith("/review-grants/"):
+        return "read" if method == "GET" else "ir_roles"
+    if path in {"/reviews", "/detection-packages", "/detection-packages/setup"} or path.startswith(
+        "/reviews/"
+    ):
+        return "read" if method == "GET" else "rules"
+    if path.startswith("/library/"):
+        return "read" if method == "GET" else "rules"
+    if path.startswith("/case-integrations/"):
+        return "ir_roles"
+    if re.fullmatch(r"/cases/[a-f0-9]{32}/provider-effects/[a-f0-9]{32}/(?:claim|complete)", path):
+        return "external_status"
+    if path.startswith("/cases/") and path.endswith("/external-status"):
+        return "external_status"
+    if path in {"/cases", "/case-access"} or path.startswith("/cases/"):
+        return "read" if method == "GET" else "triage"
+    if path in {"/detections/outcomes", "/detections/outcomes/history"}:
+        return "read"
+    if path in {"/detections/handling", "/detections/handling/history"}:
+        return "read" if method == "GET" else "triage"
+    if path.startswith("/detections/consumers/"):
+        return "delivery"
+    if path == "/detections/storage" or path.startswith("/detections/recoveries/"):
+        return "read" if method == "GET" else "ir_roles"
+    if path.startswith("/detections/handoffs/"):
+        return "read" if method == "GET" else "ir_roles"
+    if path.startswith("/detections/backfills/"):
+        return "read" if method == "GET" else "ir_roles"
     if path == "/rules" or path.startswith("/rules/"):
         return "read" if method == "GET" else "rules"
     if path == "/lists" or path.startswith("/lists/"):
@@ -520,7 +1222,15 @@ def _required_scope_for(method: str, path: str) -> str | None:
         return "read" if method == "GET" else "ir_roles"
     if path == "/ir-actions" or path.startswith("/ir-actions/"):
         return "read" if method == "GET" else "ir_actions"
-    if path in ("/signals", "/signals/stats", "/logs"):
+    if path in (
+        "/signals",
+        "/signals/stats",
+        "/logs",
+        "/detections/feed",
+        "/detections",
+        "/detections/detail",
+        "/detections/summary",
+    ):
         return "read"
     return None  # unrecognized route -- falls through to the 404 below
 
@@ -528,7 +1238,9 @@ def _required_scope_for(method: str, path: str) -> str | None:
 def _get_api_key_id(event: dict) -> str | None:
     rc = event.get("requestContext") or {}
     identity = rc.get("identity") or {}
-    return identity.get("apiKeyId") or None
+    return (
+        identity.get("userArn") if access_mode() != "legacy" else identity.get("apiKeyId")
+    ) or None
 
 
 def _scopes_from_key_name(name: str) -> frozenset[str]:
@@ -540,9 +1252,8 @@ def _scopes_from_key_name(name: str) -> frozenset[str]:
         # marker so a deployment can alarm on continued use and gate the bare
         # key's removal (planned for a future major) on this going quiet.
         _log.warning(
-            "DEPRECATED_BARE_API_KEY_USED: the unsuffixed API key %r grants all scopes; "
-            "migrate to a named scoped key (see serverless.yml apiKeys / docs security)",
-            name,
+            "DEPRECATED_BARE_API_KEY_USED: the unsuffixed API key grants all scopes; "
+            "migrate to a named scoped key (see serverless.yml apiKeys / docs security)"
         )
         return ALL_SCOPES
     prefix = _API_KEY_NAME_PREFIX + "-"
@@ -636,8 +1347,8 @@ def _pop_expected_rev(body: dict) -> int | None:
     if not isinstance(body, dict) or "expected_rev" not in body:
         return None
     raw = body.pop("expected_rev")
-    if raw is None:
-        return None
+    if isinstance(raw, bool) or not isinstance(raw, (str, int)) or not str(raw).isdigit():
+        raise ValueError("expected_rev must be a non-negative integer")
     try:
         rev = int(raw)
     except (TypeError, ValueError) as err:
@@ -654,8 +1365,19 @@ def _put_with_rev(table, item: dict, expected_rev: int | None) -> dict:
     guarded). Raises OptimisticLockError on a version conflict.
     """
     if expected_rev is None:
-        table.put_item(Item=item)
-        return item
+        # Legacy callers still advance the revision: an unguarded legacy write
+        # must not erase the concurrency fence used by migrating IAM clients.
+        fields = (
+            ("rule_kind", "rule_id")
+            if "rule_kind" in item
+            else ("setting_id",)
+            if "setting_id" in item
+            else ("aws_account_id",)
+        )
+        current = table.get_item(
+            Key={field: item[field] for field in fields}, ConsistentRead=True
+        ).get("Item")
+        expected_rev = int(current.get("rev") or 0) if isinstance(current, dict) else 0
     written = {**item, "rev": expected_rev + 1}
     condition = Attr("rev").not_exists() if expected_rev == 0 else Attr("rev").eq(expected_rev)
     try:
@@ -665,6 +1387,21 @@ def _put_with_rev(table, item: dict, expected_rev: int | None) -> dict:
             raise OptimisticLockError from e
         raise
     return written
+
+
+def _delete_with_rev(table, key: dict, qs: dict | None) -> None:
+    expected = _pop_expected_rev(dict(qs or {}))
+    kwargs = {"Key": key}
+    if expected is not None:
+        kwargs["ConditionExpression"] = (
+            Attr("rev").not_exists() if expected == 0 else Attr("rev").eq(expected)
+        )
+    try:
+        table.delete_item(**kwargs)
+    except Exception as error:
+        if "ConditionalCheckFailed" in repr(error):
+            raise OptimisticLockError from error
+        raise
 
 
 def _parse_order(qs: dict[str, str]) -> str:
@@ -797,7 +1534,9 @@ def _query_bucketed_range(
             # here rather than looping server-side to force a full page.
             break
 
-    has_next = any(v is not None for v in outgoing.values())
+    # A page can end exactly at a day's last item. Unvisited days still
+    # require a continuation even when every visited day is exhausted.
+    has_next = any(day not in outgoing or outgoing[day] is not None for day in days)
     return merged, outgoing, has_next
 
 
@@ -828,7 +1567,7 @@ def _to_json_safe(x: Any) -> Any:
     return x
 
 
-def _response(status: int, body: Any) -> dict:
+def _response(status: int, body: Any, *, compact: bool = False) -> dict:
     safe_body = _to_json_safe(body)
     return {
         "statusCode": status,
@@ -836,7 +1575,7 @@ def _response(status: int, body: Any) -> dict:
             "Content-Type": "application/json",
             "Access-Control-Allow-Origin": "*",
         },
-        "body": json.dumps(safe_body),
+        "body": json.dumps(safe_body, separators=(",", ":") if compact else None),
     }
 
 
@@ -1240,7 +1979,9 @@ def _canonical_rule(value: Any) -> Any:
 def _rule_catalog_digest() -> str:
     items: list[dict[str, Any]] = []
     for kind in sorted(ALLOWED_RULE_KINDS):
-        response = detection_rules_table.query(KeyConditionExpression=Key("rule_kind").eq(kind))
+        response = detection_rules_table.query(
+            KeyConditionExpression=Key("rule_kind").eq(kind), ConsistentRead=True
+        )
         page_items = response.get("Items", []) if isinstance(response, dict) else []
         if isinstance(page_items, list):
             items.extend(unpack_rule_body(item) for item in page_items if isinstance(item, dict))
@@ -1250,6 +1991,7 @@ def _rule_catalog_digest() -> str:
         while isinstance(last_evaluated_key, dict) and last_evaluated_key:
             response = detection_rules_table.query(
                 KeyConditionExpression=Key("rule_kind").eq(kind),
+                ConsistentRead=True,
                 ExclusiveStartKey=last_evaluated_key,
             )
             page_items = response.get("Items", []) if isinstance(response, dict) else []
@@ -1290,10 +2032,21 @@ def _handle_rule_runtime_status() -> dict:
     generation = str(item.get("generation") or "")
     signal_generation = str(item.get("signal_observed_generation") or "")
     correlation_generation = str(item.get("correlation_observed_generation") or "")
+    from ..infra.runtime_evidence_reader import read_evidence
+
+    evidence = read_evidence(
+        detection_rules_table,
+        catalog=item,
+        configuration=_configuration_status,
+        load_rules=lambda: _all_stored_rules(max_items=100),
+    )
     return _response(
         200,
         {
             "contract_version": MANAGEMENT_CONTRACT_VERSION,
+            "evidence": evidence,
+            "status_scope": "catalog_generation_observation",
+            "status_limitation": "Aggregate generation observation only; not per-rule activation, all-worker convergence or successful matching",
             "generation": generation,
             "stored_digest": stored_digest,
             "signal_evaluator": {
@@ -1315,31 +2068,62 @@ def _handle_rule_runtime_status() -> dict:
     )
 
 
-def _all_stored_rules() -> list[dict[str, Any]]:
+def _all_stored_rules(*, max_items=None, decode_rule=unpack_rule_body) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for kind in sorted(ALLOWED_RULE_KINDS):
-        response = detection_rules_table.query(KeyConditionExpression=Key("rule_kind").eq(kind))
-        items.extend(unpack_rule_body(item) for item in response.get("Items", []))
+        response = detection_rules_table.query(
+            KeyConditionExpression=Key("rule_kind").eq(kind),
+            ConsistentRead=True,
+            **({"Limit": max_items + 1 - len(items)} if max_items is not None else {}),
+        )
+        items.extend(decode_rule(item) for item in response.get("Items", []))
+        if max_items is not None and len(items) > max_items:
+            raise ValueError("review_dependency_bound_exceeded")
         while response.get("LastEvaluatedKey"):
             response = detection_rules_table.query(
                 KeyConditionExpression=Key("rule_kind").eq(kind),
+                ConsistentRead=True,
                 ExclusiveStartKey=response["LastEvaluatedKey"],
+                **({"Limit": max_items + 1 - len(items)} if max_items is not None else {}),
             )
-            items.extend(unpack_rule_body(item) for item in response.get("Items", []))
+            items.extend(decode_rule(item) for item in response.get("Items", []))
+            if max_items is not None and len(items) > max_items:
+                raise ValueError("review_dependency_bound_exceeded")
     return items
+
+
+def _prepare_release_review(owner, operation):
+    from ..management.release_review import prepare
+
+    def load_list(name):
+        meta = detection_lists_table.get_item(
+            Key={"list_id": name, "item_key": "META"}, ConsistentRead=True
+        ).get("Item")
+        return {**meta, "values": _active_list_values(meta)} if meta else None
+
+    return prepare(
+        ":".join(owner[k] for k in ("account_id", "home_region", "stage")),
+        operation,
+        observe=_configuration_status,
+        load_rules=lambda: _all_stored_rules(max_items=100),
+        load_list=load_list,
+        with_material=True,
+    )
 
 
 def _handle_plan_rule_release(manifest: dict[str, Any]) -> dict:
     validation = validate_manifest(manifest)
     if not validation["valid"]:
         return _response(400, validation)
-    operations = plan_release(_all_stored_rules(), manifest)
+    existing = _all_stored_rules()
+    operations = plan_release(existing, manifest)
     return _response(
         200,
         {
             **validation,
             "release_id": manifest["release_id"],
             "release_version": manifest["release_version"],
+            "plan_digest": plan_digest(existing, manifest),
             "operations": [
                 {key: value for key, value in item.items() if key != "payload"}
                 for item in operations
@@ -1356,7 +2140,13 @@ def _handle_apply_rule_release(manifest: dict[str, Any], api_key_id: str | None)
     validation = validate_manifest(manifest)
     if not validation["valid"]:
         return _response(400, validation)
-    operations = plan_release(_all_stored_rules(), manifest)
+    existing = _all_stored_rules()
+    expected_plan = manifest.get("expected_plan_digest")
+    if expected_plan is not None and expected_plan != plan_digest(existing, manifest):
+        return _response(
+            409, {"message": "Reviewed plan is stale; review a new plan", "completed": []}
+        )
+    operations = plan_release(existing, manifest)
     completed: list[dict[str, Any]] = []
     try:
         for operation in operations:
@@ -1372,6 +2162,8 @@ def _handle_apply_rule_release(manifest: dict[str, Any], api_key_id: str | None)
                     kwargs.update(
                         {"ConditionExpression": Attr("rev").eq(expected), "ReturnValues": "ALL_OLD"}
                     )
+                else:
+                    kwargs["ConditionExpression"] = Attr("rev").not_exists()
                 detection_rules_table.delete_item(**kwargs)
             else:
                 normalized = _normalize_rule_payload(
@@ -1381,6 +2173,8 @@ def _handle_apply_rule_release(manifest: dict[str, Any], api_key_id: str | None)
             completed.append({**key, "action": action})
     except Exception as exc:
         if "ConditionalCheckFailed" in repr(exc) or isinstance(exc, OptimisticLockError):
+            if completed:
+                _bump_rule_catalog()
             return _response(
                 409,
                 {
@@ -1389,7 +2183,17 @@ def _handle_apply_rule_release(manifest: dict[str, Any], api_key_id: str | None)
                     "completed": completed,
                 },
             )
-        raise
+        # A later failure does not undo earlier writes. Return evidence, not an opaque 500.
+        if completed:
+            _bump_rule_catalog()
+        return _response(
+            503,
+            {
+                "message": "Release interrupted; inspect state before retrying",
+                "completed": completed,
+                "outcome": "partial_or_unknown",
+            },
+        )
     catalog = _bump_rule_catalog()
     return _response(
         200,
@@ -1491,7 +2295,7 @@ def _handle_put_detection_list(
     if create_only and current:
         return _response(409, {"message": "List already exists", "current_rev": current.get("rev")})
 
-    expected_rev = document.pop("expected_rev", None)
+    expected_rev = _pop_expected_rev(document)
     if current and expected_rev is None:
         raise ValueError("expected_rev is required when updating an existing list")
     if current and expected_rev != int(current.get("rev", 0)):
@@ -1552,21 +2356,31 @@ def _handle_put_detection_list(
     )
 
 
-def _handle_delete_detection_list(list_id: str) -> dict:
-    response = detection_lists_table.query(KeyConditionExpression=Key("list_id").eq(list_id))
-    if not response.get("Items"):
+def _handle_delete_detection_list(list_id: str, qs: dict | None = None) -> dict:
+    meta_key = {"list_id": list_id, "item_key": "META"}
+    meta = detection_lists_table.get_item(Key=meta_key, ConsistentRead=True).get("Item")
+    if not meta:
         return _response(404, {"message": "List not found"})
+    # Capture immutable value keys before deleting metadata. A concurrent update
+    # conflicts; a later recreation uses fresh UUIDs and cannot be cleaned up here.
+    keys: list[dict[str, str]] = []
+    query = {"KeyConditionExpression": Key("list_id").eq(list_id), "ConsistentRead": True}
+    while True:
+        response = detection_lists_table.query(**query)
+        keys.extend(
+            {"list_id": list_id, "item_key": item["item_key"]}
+            for item in response.get("Items", [])
+            if item["item_key"] != "META"
+        )
+        if not response.get("LastEvaluatedKey"):
+            break
+        query["ExclusiveStartKey"] = response["LastEvaluatedKey"]
+    guard = dict(qs or {})
+    guard.setdefault("expected_rev", int(meta.get("rev", 0)))
+    _delete_with_rev(detection_lists_table, meta_key, guard)
     with detection_lists_table.batch_writer() as batch:
-        while True:
-            for item in response.get("Items", []):
-                batch.delete_item(Key={"list_id": item["list_id"], "item_key": item["item_key"]})
-            cursor = response.get("LastEvaluatedKey")
-            if not cursor:
-                break
-            response = detection_lists_table.query(
-                KeyConditionExpression=Key("list_id").eq(list_id),
-                ExclusiveStartKey=cursor,
-            )
+        for key in keys:
+            batch.delete_item(Key=key)
     return _response(200, {"deleted": True, "list_id": list_id})
 
 
@@ -1587,6 +2401,8 @@ def _handle_list_rules(qs: dict[str, str]) -> dict:
     scan_forward = order == "asc"
     limit = _parse_limit(qs, default=20, max_limit=200)
     esk = _decode_next_token(qs.get("next_token"))
+    tags, untagged = parse_rule_tag_selection(qs.get("tags"), qs.get("untagged"))
+    tag_query = {"tags": tags} if tags else {"untagged": True} if untagged else {}
 
     if rule_kind:
         rk = str(rule_kind).lower()
@@ -1606,10 +2422,10 @@ def _handle_list_rules(qs: dict[str, str]) -> dict:
         return _response(
             200,
             {
-                "query": {"rule_kind": rk},
+                "query": {"rule_kind": rk, **tag_query},
                 "order": order,
                 "page_size": limit,
-                "items": [unpack_rule_body(item) for item in resp.get("Items", [])],
+                "items": _matching_rule_items(resp, tags, untagged=untagged),
                 "next_token": _encode_next_token(lek),
                 "has_next": lek is not None,
                 "notes": "Ordered by rule_id (sort key). If you want time-ordering, add a timestamp GSI.",
@@ -1617,12 +2433,32 @@ def _handle_list_rules(qs: dict[str, str]) -> dict:
         )
 
     return _list_rules_all_partitions(
-        order=order, scan_forward=scan_forward, limit=limit, cursor=esk
+        order=order,
+        scan_forward=scan_forward,
+        limit=limit,
+        cursor=esk,
+        tags=tags,
+        untagged=untagged,
+        tag_query=tag_query,
     )
 
 
+def _matching_rule_items(
+    page: dict[str, Any], tags: dict[str, list[str]], *, untagged: bool
+) -> list[dict[str, Any]]:
+    rules = map(unpack_rule_body, page.get("Items", []))
+    return [rule for rule in rules if rule_matches_tag_filter(rule, tags, untagged=untagged)]
+
+
 def _list_rules_all_partitions(
-    *, order: str, scan_forward: bool, limit: int, cursor: dict[str, Any] | None
+    *,
+    order: str,
+    scan_forward: bool,
+    limit: int,
+    cursor: dict[str, Any] | None,
+    tags: dict[str, list[str]],
+    untagged: bool,
+    tag_query: dict[str, Any],
 ) -> dict:
     """
     GET /rules with no rule_kind filter.
@@ -1665,7 +2501,7 @@ def _list_rules_all_partitions(
             kwargs["ExclusiveStartKey"] = partition_esk
 
         resp = detection_rules_table.query(**kwargs)
-        merged_items.extend(unpack_rule_body(item) for item in resp.get("Items", []))
+        merged_items.extend(_matching_rule_items(resp, tags, untagged=untagged))
         outgoing_cursor[rk] = resp.get("LastEvaluatedKey")
 
     has_next = any(v is not None for v in outgoing_cursor.values())
@@ -1673,7 +2509,7 @@ def _list_rules_all_partitions(
     return _response(
         200,
         {
-            "query": {"queried_partitions": partitions},
+            "query": {"queried_partitions": partitions, **tag_query},
             "order": order,
             "page_size": limit,
             "items": merged_items,
@@ -1790,7 +2626,7 @@ def _handle_delete_rule(rule_id: str, qs: dict[str, str]) -> dict:
     if not item:
         return _response(404, {"message": "Rule not found", "rule_kind": rk, "rule_id": rule_id})
 
-    detection_rules_table.delete_item(Key={"rule_kind": rk, "rule_id": rule_id})
+    _delete_with_rev(detection_rules_table, {"rule_kind": rk, "rule_id": rule_id}, qs)
     catalog = _bump_rule_catalog()
     return _response(
         200,
@@ -1818,6 +2654,9 @@ def _normalize_rule_payload(
 
     data = dict(payload)
 
+    from ..domain.rule_schema import validate_execution_modes
+
+    validate_execution_modes(data)
     # rule_kind (required)
     rk = str(data.get("rule_kind") or "").lower()
     if rk not in ALLOWED_RULE_KINDS:
@@ -1860,6 +2699,9 @@ def _normalize_rule_payload(
             "values": [str(v) for v in values],
         }
 
+    if "tags" in data:
+        data["tags"] = normalize_rule_tags(data["tags"])
+
     # enabled / notify defaults
     if "enabled" not in data:
         data["enabled"] = True
@@ -1896,6 +2738,27 @@ def _normalize_rule_payload(
     if response_module and response_actions:
         raise ValueError("response_module and response_actions cannot both be configured")
 
+    from ..domain.rule_schema import (
+        ARRAY_ANY_IN_LIST_OP,
+        _validate_conditions,
+        iter_rule_conditions,
+        validate_rule_document,
+    )
+
+    if "any_of" in data:
+        raise ValueError("Use the bounded any_of condition operator, not a root field")
+    # New operators are always strictly validated, including their branches.
+    # Existing legacy field-root behavior remains unchanged for older operators.
+    for key in ("conditions", "signal_conditions"):
+        for condition in data.get(key) or []:
+            if isinstance(condition, dict) and condition.get("op") in {
+                "any_of",
+                "boolean_equals",
+                "array_contains",
+                ARRAY_ANY_IN_LIST_OP,
+            }:
+                _validate_conditions([condition], key, require_nonempty=True)
+
     if response_module or response_actions:
         source_conditions = []
         for field in ("conditions", "signal_conditions"):
@@ -1909,7 +2772,7 @@ def _normalize_rule_payload(
                 c.get("field") == "integration_id"
                 or (c.get("field") == "source" and c.get("value") in ("falco", "custom"))
             )
-            for c in source_conditions
+            for c in iter_rule_conditions(data)
         ):
             raise ValueError("AWS response modules are not supported for Falco/custom integrations")
 
@@ -1924,6 +2787,10 @@ def _normalize_rule_payload(
     for i, c in enumerate(conditions):
         if not isinstance(c, dict):
             raise ValueError(f"conditions[{i}] must be an object")
+
+        if c.get("op") in ("any_of", ARRAY_ANY_IN_LIST_OP):
+            norm_conditions.append(c)
+            continue
 
         # Accept canonical OpenCDR condition schema from your examples:
         #   { "field": "...", "op": "...", "value": ... }
@@ -2039,6 +2906,8 @@ def _normalize_rule_payload(
     # data.pop("targets", None)
     # data.pop("ips", None)
 
+    if any(c.get("op") == ARRAY_ANY_IN_LIST_OP for c in iter_rule_conditions(data)):
+        validate_rule_document(data)
     return data
 
 
@@ -2144,12 +3013,12 @@ def _handle_upsert_settings(setting_id: str, body: dict, api_key_id: str | None 
     return _response(200, written)
 
 
-def _handle_delete_settings(setting_id: str) -> dict:
+def _handle_delete_settings(setting_id: str, qs: dict | None = None) -> dict:
     resp = settings_table.get_item(Key={"setting_id": setting_id})
     item = resp.get("Item")
     if not item:
         return _response(404, {"message": f"Settings {setting_id} not found"})
-    settings_table.delete_item(Key={"setting_id": setting_id})
+    _delete_with_rev(settings_table, {"setting_id": setting_id}, qs)
     _delete_secret_refs(item)
     return _response(200, {"message": "Settings deleted", "settings": item})
 
@@ -2334,17 +3203,21 @@ def _handle_create_ir_role(body: dict, api_key_id: str | None = None) -> dict:
 
 
 def _handle_upsert_ir_role(account_id: str, body: dict, api_key_id: str | None = None) -> dict:
+    expected_rev = _pop_expected_rev(body)
     normalized = _normalize_ir_role_payload(body, force_account_id=account_id, actor=api_key_id)
-    ir_account_roles_table.put_item(Item=normalized)
-    return _response(200, normalized)
+    try:
+        written = _put_with_rev(ir_account_roles_table, normalized, expected_rev)
+    except OptimisticLockError:
+        return _response(409, {"message": "IR role was modified concurrently (rev mismatch)"})
+    return _response(200, written)
 
 
-def _handle_delete_ir_role(account_id: str) -> dict:
+def _handle_delete_ir_role(account_id: str, qs: dict | None = None) -> dict:
     resp = ir_account_roles_table.get_item(Key={"aws_account_id": account_id})
     item = resp.get("Item")
     if not item:
         return _response(404, {"message": f"No IR role mapping for account {account_id}"})
-    ir_account_roles_table.delete_item(Key={"aws_account_id": account_id})
+    _delete_with_rev(ir_account_roles_table, {"aws_account_id": account_id}, qs)
     return _response(200, {"message": "IR role mapping deleted", "ir_role": item})
 
 
@@ -2556,6 +3429,236 @@ def _help_payload() -> dict:
                 "methods": ["GET", "PUT", "DELETE"],
                 "notes": "PUT requires matcher and values; existing-list updates also require expected_rev from GET. Every update activates a new immutable value snapshot. DELETE removes all versions.",
             },
+            "/detections/feed": {
+                "method": "GET",
+                "description": "IAM-only durable signals and correlations in commit order. Browsing does not acknowledge receipt.",
+                "query_params": {
+                    "limit": "1..100 (default 100).",
+                    "cursor": "Opaque position from this deployment's previous feed page.",
+                    "start": "earliest (default) or latest. Cannot combine latest with cursor.",
+                },
+                "notes": "410 retention_gap requires explicit reviewed reconciliation after retained-source backfill. Feed 1.1 marks historical entries; history completeness is not guaranteed.",
+            },
+            "/library/items/{content_id}/tests": {
+                "methods": ["POST", "GET"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/items/{content_id}/tests/{record_id}": {
+                "methods": ["GET"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/items/{content_id}/imports": {
+                "methods": ["POST"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/items/{content_id}/runtime-imports": {
+                "methods": ["POST"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/releases/{release_id}/compilations": {
+                "methods": ["POST", "GET"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/releases/{release_id}/compilations/{record_id}": {
+                "methods": ["GET"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/releases/{release_id}/mappings": {
+                "methods": ["POST", "GET"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/releases/{release_id}/mappings/{record_id}": {
+                "methods": ["GET"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/items/{content_id}/runtime-source": {
+                "methods": ["GET"],
+                "notes": "Native authoring evidence/import/compile capability; see docs/p3-authoring.md. No runtime promotion.",
+            },
+            "/library/items": {
+                "methods": ["GET", "POST"],
+                "notes": "IAM owner-wide draft library; create needs kind, runtime_id, title, description, request_id and reason. GET uses limit 1..50 and after. Saving does not activate or validate runtime content.",
+            },
+            "/library/items/{content_id}": {
+                "methods": ["GET", "PUT"],
+                "notes": "PUT title, description, archived with expected_rev, request_id and reason. Immutable runtime identity. Archive preserves versions and frozen snapshots.",
+            },
+            "/library/items/{content_id}/versions": {
+                "methods": ["GET", "POST"],
+                "notes": "POST document (64 KiB maximum), dependencies [{content_id,version,artifact_sha256}], declared provenance, expected_rev, request_id, reason. Immutable drafts remain validation_state=not_run. GET paginates with numeric after.",
+            },
+            "/library/items/{content_id}/versions/{version}": {
+                "methods": ["GET"],
+                "notes": "Read immutable metadata; append /artifact for the checksum-verified document and declared provenance.",
+            },
+            "/library/items/{content_id}/history": {
+                "methods": ["GET"],
+                "notes": "Retained signer/reason/revision audit; numeric after pagination.",
+            },
+            "/library/releases": {
+                "methods": ["GET", "POST"],
+                "notes": "Freeze title, description, pinned items, request_id, reason. Resolves at most 25 dependency items. A frozen snapshot is unvalidated, unapproved and undeployed.",
+            },
+            "/library/releases/{release_id}": {
+                "methods": ["GET"],
+                "notes": "Immutable snapshot metadata; append /artifact for its checksum-verified manifest. No apply or delete route.",
+            },
+            "/configuration/inventory": {
+                "methods": ["GET"],
+                "notes": "IAM metadata enumeration; kind settings|integrations, page_size 1..100, next_token. One bounded metadata scan per page, generation-bound cursor; empty pages may continue. No secret values. Not a snapshot.",
+            },
+            "/reviews/preflight": {
+                "methods": ["POST"],
+                "notes": "Versioned read-only rule review classification: {operation} accepts exact release.apply or rule/list package.apply. Operator IAM plus current owner read/review scope. Returns owner/actor-bound plan, opaque native content/material digests, generation, required_access and response_required, valid at most 60 seconds. Stores no preflight or review and executes no writes. Optional /reviews POST preflight must match fresh normal compilation; response grants and peer approval remain separate.",
+            },
+            "/reviews/resources": {
+                "methods": ["POST"],
+                "notes": "Versioned read-only exact revision lookup: resources contains 1..50 unique rule(signal|correlation)/list selectors. Owner/actor/generation bound; verified absence is exists=false/revision_known=true/rev=0. Existing unknown revisions return rev=null; denied, unreadable or changing observations return no partial result. No rule documents or list values are returned. Preflight and proposal CAS remain mandatory.",
+            },
+            "/reviews/context-list-scope": {
+                "methods": ["POST"],
+                "notes": "Read-only scope evidence for one critical EC2 Context list put. Submit operation, recipient_account_id and event_region. Requires current owner visibility and review access. Returns a narrow projection bound to the same native v1 preflight; no proposal, raw rule or list snapshot, or scope reservation.",
+            },
+            "/reviews": {
+                "methods": ["GET", "POST"],
+                "notes": "Owner review registry only. GET limit 1..50/after, current grant scope, empty pages may continue. Core POST compiled operation release.apply or typed rule.write/list.write/configuration.write/package.apply, expires_at, request_id, reason; owner resolves exact revisions/dependencies and retains checksum-bound review material. Does not execute a release.",
+            },
+            "/reviews/{approval_id}": {
+                "methods": ["GET"],
+                "notes": "Scoped immutable review binding, material and current state. /decisions POST expected_rev/request_id/reason/mode/approve; /withdrawals POST expected_rev/request_id/reason. Decisions are not execution authorization.",
+            },
+            "/reviews/{approval_id}/execute": {
+                "methods": ["POST"],
+                "notes": "Enforced Core configuration only: expected_rev, request_id, reason, optional not_after that only shortens authority. Atomic mutation plus retained receipt. No blind replay or implicit evaluator activation.",
+            },
+            "/reviews/{approval_id}/execution": {
+                "methods": ["GET"],
+                "notes": "Scoped durable execution receipt or null. Absence alone does not prove an uncertain external request was never sent.",
+            },
+            "/reviews/{approval_id}/verification": {
+                "methods": ["GET"],
+                "notes": "Fresh stored-state comparison and separate evaluator activation observation. No mutation or replay.",
+            },
+            "/review-policy": {
+                "methods": ["GET", "PUT"],
+                "notes": "Direct IAM administrator plus owner policy_admin grant. PUT policy, expected_rev, request_id, reason. Registry policy; end-to-end mutation/job enforcement remains under implementation.",
+            },
+            "/review-grants/{principal}": {
+                "methods": ["GET", "PUT"],
+                "notes": "Direct IAM administrator only. PUT grant, expected_rev, request_id, reason; targets must belong to this owner. Delegated callers cannot grant authority.",
+            },
+            "/cases/routing/preview": {
+                "methods": ["POST"],
+                "notes": "IAM triage. Exact body policy, agent_id, detection_id, optional case_id. Owner-resolved evidence and case; no writes or providers. Draft manual/create/join policy, bounded event-time windows, owner/account grouping. Unknown exact rule fingerprint remains manual; effective_policy_revision is null.",
+            },
+            "/cases": {
+                "methods": ["GET", "POST"],
+                "description": "IAM operational cases; standalone Core authority. Explicit immutable agent_ids on create, reason and stable request_id. List pagination limit/cursor/status/agent_ids.",
+            },
+            "/cases/{case_id}": {
+                "methods": ["GET", "PUT"],
+                "description": "Triage updates require expected_rev/request_id/reason/changes. Status tracks SIEM work; it never executes an investigation or response.",
+            },
+            "/cases/{case_id}/notes": {
+                "methods": ["POST"],
+                "description": "Append immutable note with expected_rev/request_id/reason/text.",
+            },
+            "/cases/{case_id}/detections": {
+                "methods": ["POST"],
+                "description": "Attach verified indexed evidence using agent_id and detection_id plus expected_rev/request_id/reason.",
+            },
+            "/cases/{case_id}/detections/detach": {
+                "methods": ["POST"],
+                "description": "Detach attachment_id with expected_rev/request_id/reason; retained snapshot survives.",
+            },
+            "/cases/{case_id}/history": {
+                "methods": ["GET"],
+                "description": "Append-only case audit using after/limit.",
+            },
+            "/cases/{case_id}/evidence": {
+                "methods": ["GET"],
+                "description": "Hash-verified retained snapshot selected by attachment_id.",
+            },
+            "/case-access": {
+                "methods": ["GET"],
+                "description": "Canonical AWS signer and fixed standalone deployment case scope.",
+            },
+            "/detections/handling": {
+                "methods": ["GET", "PUT"],
+                "description": "Core-owned handling; IAM triage edits require expected_rev, request_id, reason and changes. Manual SIEM status remains separate.",
+            },
+            "/detections/handling/history": {
+                "methods": ["GET"],
+                "description": "Immutable handling history for detection_id, with after/limit pagination.",
+            },
+            "/detections/storage": {
+                "method": "GET",
+                "description": "Inspect physical feed binding and exact storage review digest.",
+            },
+            "/detections/recoveries/{recovery_id}": {
+                "methods": ["GET", "POST"],
+                "description": "Administrator plans a new feed generation using storage_digest, reason and accept_unrecoverable=true. Planning does not rotate storage.",
+            },
+            "/detections/recoveries/{recovery_id}/apply": {
+                "method": "POST",
+                "description": "Administrator applies the exact plan_digest. Retains rows and records a new generation; consumers need separately reviewed replay.",
+            },
+            "/detections/consumers/{consumer_id}/recover": {
+                "method": "POST",
+                "description": "IAM delivery as the reviewed target_owner creates a fresh recovery-{request_id} consumer from a completed current-generation backfill. Explicitly accepts unavailable history; never rewinds the old consumer.",
+            },
+            "/detections/handoffs/{handoff_id}": {
+                "methods": ["GET", "POST"],
+                "description": "Read a handoff plan/receipt; administrator creates a plan binding the old/new immutable principals and unchanged durable checkpoint.",
+            },
+            "/detections/consumers/{consumer_id}/handoff": {
+                "methods": ["POST"],
+                "description": "Only the reviewed target's IAM delivery identity can accept. Atomically retires the old consumer without acknowledging or resetting progress.",
+                "body": {"handoff_id": "reviewed plan ID", "plan_digest": "reviewed SHA-256"},
+            },
+            "/detections/backfills/{job_id}": {
+                "methods": ["GET", "POST"],
+                "description": "Inspect or plan a retained-source backfill. POST requires IAM administrator and reason; GET returns plan_digest and rev.",
+            },
+            "/detections/backfills/{job_id}/step": {
+                "method": "POST",
+                "required_fields": ["expected_rev", "plan_digest"],
+                "notes": "Administrator only. Bounded source scan, limit 1–25. Historical events never evaluate rules or replay responses; completed is not complete history.",
+            },
+            "/detections/backfills/{job_id}/results": {
+                "method": "GET",
+                "notes": "Bounded outcome and finding pages, after/limit pagination; no source payloads.",
+            },
+            "/detections/consumers/{consumer_id}/reconcile": {
+                "method": "POST",
+                "required_fields": [
+                    "expected_rev",
+                    "backfill_job_id",
+                    "plan_digest",
+                    "reason",
+                    "accept_unrecoverable",
+                    "request_id",
+                ],
+                "notes": "Delivery owner only. Explicitly accepts unavailable history and resumes at completed backfill start; immutable reconciliation audit.",
+            },
+            "/detections/consumers/{consumer_id}/reconciliations": {
+                "method": "GET",
+                "notes": "Delivery owner only. Bounded audit pages with after/limit; does not acknowledge.",
+            },
+            "/detections/consumers/{consumer_id}": {
+                "methods": ["GET", "POST"],
+                "description": "Dedicated IAM delivery access only. Inspect or register a principal-owned consumer; registration never resets state.",
+            },
+            "/detections/consumers/{consumer_id}/read": {
+                "method": "POST",
+                "required_fields": ["expected_rev"],
+                "notes": "Creates or replays one outstanding receipt. Optional receipt_id acknowledges the prior durably stored page. Empty polls do not create receipts.",
+            },
+            "/detections/consumers/{consumer_id}/ack": {
+                "method": "POST",
+                "required_fields": ["expected_rev", "receipt_id"],
+                "notes": "Acknowledge only after durable consumer persistence. On uncertain outcomes inspect status; no reset or retention changes.",
+            },
             "/signals": {
                 "method": "GET",
                 "description": "List signals using base table or GSIs with cursor pagination.",
@@ -2636,7 +3739,7 @@ def _help_payload() -> dict:
             },
             "/rules/runtime-status": {
                 "methods": ["GET"],
-                "notes": "Stored catalog generation versus signal and correlation evaluator observations.",
+                "notes": "Aggregate catalog generation plus bounded runtime-content fingerprints, one-cache-load observations and source metadata samples; not all-worker activation or collection health.",
             },
             "/rule-releases/plan": {
                 "methods": ["POST"],
@@ -2679,6 +3782,6 @@ def _help_payload() -> dict:
         },
         "schema_notes": [
             "Signals table is time-ordered by timestamp sort key for base queries and GSIs.",
-            "Core stores only current runtime state. Immutable authoring versions, approval evidence, and releases belong in the management plane; runtime rows retain exact provenance.",
+            "Core runtime endpoints manage active state. The optional owner-local /library APIs retain immutable draft authoring versions and frozen release snapshots independently; approval, evaluation evidence and deployment orchestration remain separate capabilities. Saving library content never activates it.",
         ],
     }

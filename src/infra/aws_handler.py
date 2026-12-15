@@ -546,6 +546,21 @@ class AwsHandler:
             ),
         }
         signal_id = signal_item.get(id_attribute)
+        if os.getenv("DETECTION_FEED_TABLE_NAME"):
+            from .detection_feed import DetectionFeed, payload_bucket
+            from .metrics import emit_metric
+
+            feed = DetectionFeed(
+                self._ddb,
+                os.environ["DETECTION_FEED_TABLE_NAME"],
+                s3=self._s3,
+                bucket=payload_bucket(),
+                retention_days=int(os.getenv("DETECTION_FEED_RETENTION_DAYS", "7")),
+            )
+            inserted = feed.commit_detection(table_name, signal_item)
+            if inserted:
+                emit_metric("DetectionFeedCommitted")
+            return inserted
         return self.ddb_put_item_if_absent_resource(
             table_name=table_name,
             item=signal_item,

@@ -86,9 +86,9 @@ Save `falco-integration.json`:
 ```
 
 ```sh
-python scripts/opencdr.py integrations put runtime-prod falco-integration.json
-python scripts/opencdr.py integrations get runtime-prod
-python scripts/opencdr.py integrations jobs runtime-prod
+opencdr-deploy --deployment <name> manage integrations put runtime-prod falco-integration.json
+opencdr-deploy --deployment <name> manage integrations get runtime-prod
+opencdr-deploy --deployment <name> manage integrations jobs runtime-prod
 ```
 
 Seven non-overlapping stock finding rules cover normalized severity, including
@@ -169,7 +169,7 @@ same validator locally. This command executes the module you explicitly select;
 only run your own trusted parser code. For deployed previews:
 
 ```sh
-python scripts/opencdr.py integrations preview custom-prod preview.json
+opencdr-deploy --deployment <name> manage integrations preview custom-prod preview.json
 ```
 
 `preview.json` contains `{"config": <binding>, "record": <sample>}`. Preview invokes

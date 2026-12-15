@@ -86,13 +86,16 @@ For more than one AWS account, deploy Core independently in each account. Organi
 ## Quickstart
 
 ```bash
-# 1. Install dependencies
-npm install -g serverless
-npm install
-# Docker must be running while Serverless packages Linux-native Python dependencies.
+# 1. Install the deployment manager and register this checkout.
+python3 -m pip install opencdr-deploy
+opencdr-deploy installations add local-dev \
+  --repository . --stage dev --region us-east-1
 
-# 2. Deploy
-serverless deploy --stage dev
+DEPLOY=(opencdr-deploy --deployment local-dev)
+
+# 2. Install locked dependencies, package, and deploy.
+"${DEPLOY[@]}" prepare
+"${DEPLOY[@]}" deploy
 ```
 
 If this computer manages more than one OpenCDR installation, use the named
@@ -107,17 +110,17 @@ rules repository includes opt-in examples under `lists/`, but rule loading does 
 
 ```bash
 # 3. Load the bundled detection rules
-./scripts/load_rules.sh --stage dev
+"${DEPLOY[@]}" catalog load
 ```
 
-> **⚠️ Automated response can take real, destructive action.** Rules load with `response_module` and `response_actions` stripped by default, and CI deploys with `DREDGE_DRY_RUN=true` unless a manual run explicitly selects live execution. Pass `--with-response-modules` and disable dry-run only once you've reviewed [Response modules](docs/incident-response.md#response-modules) and actually want them armed.
+> **⚠️ Automated response can take real, destructive action.** Rules load with `response_module` and `response_actions` stripped by default. Verify `DREDGE_DRY_RUN=true` before testing. Pass `--with-response-modules` and disable dry-run only once you've reviewed [Response modules](docs/incident-response.md#response-modules) and actually want them armed.
 
 ```bash
 # 4. Configure a notification channel (interactive wizard — also re-runs step 3)
-python3 scripts/opencdr.py setup
+"${DEPLOY[@]}" manage setup
 
 # 5. Verify end to end
-./scripts/test_deployed.sh --stage dev
+"${DEPLOY[@]}" test deployed
 ```
 
 Pushes to `main` also deploy the development stage automatically with
@@ -136,14 +139,19 @@ Your API URL and key are printed by `serverless deploy`. That's a working deploy
 
 ## OpenCDR CLI & MCP Server
 
-`scripts/opencdr.py` is a management CLI for a deployed OpenCDR stack — rules, reusable lists, settings, signals, logs, and the interactive setup wizard used above.
+`opencdr-deploy` is the supported operator CLI for a deployed OpenCDR stack —
+deployment, rules, reusable lists, settings, signals, logs, coverage, cost, and
+the interactive setup wizard used above.
 
 ```bash
-python3 scripts/opencdr.py status   # health check
-python3 scripts/opencdr.py setup    # interactive wizard
+"${DEPLOY[@]}" manage status   # API health check
+"${DEPLOY[@]}" manage setup    # interactive wizard
 ```
 
-`mcp_server/server.py` exposes that same management surface as MCP tools, for driving OpenCDR from an MCP-aware client (Claude Code, etc.) instead of the command line. Full CLI command reference and MCP setup: [`docs/api-reference.md`](docs/api-reference.md#mcp-server-default-management-plane).
+Direct execution of scripts in this repository is deprecated but retained for
+a compatibility period. See [Operator CLI migration](docs/operator-cli-migration.md).
+
+The optional [`opencdr-mcp`](https://github.com/dbnz-io/opencdr-mcp) package exposes that same management surface as MCP tools, for driving OpenCDR from an MCP-aware client (Claude Code, etc.) instead of the command line. It is released independently and does not require this repository to be cloned. Full CLI command reference and MCP setup: [`docs/api-reference.md`](docs/api-reference.md#mcp-server-default-management-plane).
 
 ---
 
@@ -159,8 +167,7 @@ pytest tests/ --cov=src --cov=scripts --cov-report=term-missing
 
 The QA command runs the complete regression suite, including real-handler integration
 journeys backed by emulated AWS services. Open `artifacts/qa/report.html` for results;
-JUnit XML, JSON, and a run log are saved alongside it. CI runs the same command and
-uploads the reports even on failure. To run just the new integration journeys:
+JUnit XML, JSON, and a run log are saved alongside it. Public CI runs pytest with coverage. To run just the new integration journeys:
 
 ```bash
 python scripts/qa.py --integration-only
@@ -175,3 +182,23 @@ Contributing a rule or code change? See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 ## License
 
 [MPL 2.0](LICENSE)
+
+Engine-owned detection handling, audit and manual SIEM references: see the
+[operator and acceptance guide](docs/detection-handling.md).
+
+## Operational cases (P2 candidate)
+
+The local candidate adds shared operational cases: Core owns standalone cases,
+Fleet owns multi-account cases. Read `capabilities.operational_cases == "1.0.0"`
+before using `/cases` (Core) or `/v1/cases` (Fleet). Create, edit, notes, verified
+attachments, retained evidence, close/reopen and immutable history use IAM,
+revision checks and stable request IDs. Cases track SIEM work; they do not run
+investigations or change detection handling. Fleet requires explicit principal
+account grants, even for administrators, and never fans out case reads to Core.
+
+Use the [owner deployment/test and KPI guide](docs/operational-cases.md) for grants, Deploy commands,
+limits, failure scenarios and remaining live/retention/migration gates. This
+candidate is locally tested; it has not been deployed or publicly promoted.
+
+P2 candidate: [case connector reports, active lookup and retained response outcomes](docs/case-connectors-and-outcomes.md)
+includes deployment boundaries, manual negative tests and cost measurement points.

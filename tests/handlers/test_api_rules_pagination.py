@@ -49,6 +49,51 @@ def body_of(resp: dict) -> dict:
     return json.loads(resp["body"])
 
 
+def test_tags_filter_loaded_body_and_keeps_empty_page_cursor():
+    filters = {"tags": json.dumps({"cloud": ["AWS", "azure"], "service": ["rds"]})}
+    last_key = {"rule_kind": "signal", "rule_id": "untagged"}
+    with patch.object(api, "detection_rules_table") as table:
+        table.query.side_effect = [
+            {"Items": [{"rule_id": "untagged"}], "LastEvaluatedKey": last_key},
+            {
+                "Items": [
+                    {
+                        "rule_kind": "signal",
+                        "rule_id": "matched",
+                        "rule_body": json.dumps({"tags": {"cloud": ["aws"], "service": ["rds"]}}),
+                    }
+                ]
+            },
+        ]
+        qs = {**filters, "rule_kind": "signal"}
+        first = body_of(api.lambda_handler(make_event("GET", "/rules", qs=qs), make_context()))
+        assert first["items"] == [] and first["has_next"]
+        second = body_of(
+            api.lambda_handler(
+                make_event("GET", "/rules", qs={**qs, "next_token": first["next_token"]}),
+                make_context(),
+            )
+        )
+        assert table.query.call_args.kwargs["ExclusiveStartKey"] == last_key
+        assert [value["rule_id"] for value in second["items"]] == ["matched"]
+
+
+def test_untagged_across_partitions_and_invalid_combinations():
+    with patch.object(api, "detection_rules_table") as table:
+        table.query.side_effect = [
+            {"Items": [{"rule_id": "no-labels", "tags": {"cloud": []}}]},
+            {"Items": [{"rule_id": "has-label", "tags": {"cloud": ["aws"]}}]},
+        ]
+        qs = {"untagged": "true"}
+        result = api.lambda_handler(make_event("GET", "/rules", qs=qs), make_context())
+        assert result["statusCode"] == 200
+        assert [value["rule_id"] for value in body_of(result)["items"]] == ["no-labels"]
+        bad = {**qs, "tags": '{"cloud":["aws"]}'}
+        invalid = api.lambda_handler(make_event("GET", "/rules", qs=bad), make_context())
+        assert invalid["statusCode"] == 400
+        assert table.query.call_count == 2
+
+
 class TestFirstPage:
     def test_queries_every_partition_from_the_start(self):
         with patch.object(api, "detection_rules_table") as mock_table:

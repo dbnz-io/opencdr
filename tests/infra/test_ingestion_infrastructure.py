@@ -56,3 +56,14 @@ def test_all_new_explicit_cloudformation_references_resolve():
     names = set(t["resources"]["Resources"]) | {"ApiIamRoleLambdaExecution"}
     for ref in re.findall(r"!(?:Ref|GetAtt) (Ingestion[A-Za-z]+|ApiIamRoleLambdaExecution)", text):
         assert ref in names
+
+
+def test_signal_writer_limits_head_contention_and_preserves_retry_window():
+    t = template()
+    worker = t["functions"]["signalWriter"]
+    queue = t["resources"]["Resources"]["SignalsWriteQueue"]["Properties"]
+    event = worker["events"][0]["sqs"]
+    assert event["functionResponseType"] == "ReportBatchItemFailures"
+    assert int(event["maximumConcurrency"]) == 2
+    assert int(queue["VisibilityTimeout"]) >= 6 * int(worker["timeout"])
+    assert int(queue["RedrivePolicy"]["maxReceiveCount"]) >= 5

@@ -1,0 +1,643 @@
+{
+  "schema": "opencdr.platform-inventory/1.0.0",
+  "observed_at": "2026-11-10",
+  "scope": "Local source inventory; no live database export or ownership cutover",
+  "baseline": {
+    "files": 133,
+    "failures": [],
+    "verified": true
+  },
+  "pages": [
+    "app/app/account/page.tsx",
+    "app/app/agent-operations/page.tsx",
+    "app/app/approvals/page.tsx",
+    "app/app/billing/change/page.tsx",
+    "app/app/billing/page.tsx",
+    "app/app/billing/services/[productId]/page.tsx",
+    "app/app/contribute/page.tsx",
+    "app/app/core-iam/page.tsx",
+    "app/app/deployment-plan/page.tsx",
+    "app/app/deployments/page.tsx",
+    "app/app/detection-management/page.tsx",
+    "app/app/detections/[id]/page.tsx",
+    "app/app/detections/engine/page.tsx",
+    "app/app/detections/page.tsx",
+    "app/app/engine/page.tsx",
+    "app/app/fleet/page.tsx",
+    "app/app/fleet-configuration/page.tsx",
+    "app/app/fleet-manager/page.tsx",
+    "app/app/incidents/[id]/page.tsx",
+    "app/app/incidents/engine/page.tsx",
+    "app/app/incidents/page.tsx",
+    "app/app/ir-actions/page.tsx",
+    "app/app/ir-roles/page.tsx",
+    "app/app/learning/page.tsx",
+    "app/app/lists/page.tsx",
+    "app/app/logs/page.tsx",
+    "app/app/onboarding/device/page.tsx",
+    "app/app/onboarding/page.tsx",
+    "app/app/page.tsx",
+    "app/app/plugins/page.tsx",
+    "app/app/projects/page.tsx",
+    "app/app/rules/library/page.tsx",
+    "app/app/rules/page.tsx",
+    "app/app/settings/page.tsx",
+    "app/app/sources/page.tsx",
+    "app/app/support/[id]/page.tsx",
+    "app/app/support/new/page.tsx",
+    "app/app/support/page.tsx"
+  ],
+  "tables": [
+    {
+      "name": "customers",
+      "export": "customers",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "billing_accounts",
+      "export": "billingAccounts",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "contracts",
+      "export": "contracts",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "agreement_documents",
+      "export": "agreementDocuments",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "subscriptions",
+      "export": "subscriptions",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "subscription_items",
+      "export": "subscriptionItems",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "customer_programs",
+      "export": "customerPrograms",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "service_orders",
+      "export": "serviceOrders",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "invoices",
+      "export": "invoices",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "invoice_lines",
+      "export": "invoiceLines",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "payments",
+      "export": "payments",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "commercial_events",
+      "export": "commercialEvents",
+      "source": "opencdr-platform/control-plane/db/schema/commercial.ts"
+    },
+    {
+      "name": "core_iam_connections",
+      "export": "coreIamConnections",
+      "source": "opencdr-platform/control-plane/db/schema/core-iam.ts"
+    },
+    {
+      "name": "organizations",
+      "export": "organizations",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "users",
+      "export": "users",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "identities",
+      "export": "identities",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "memberships",
+      "export": "memberships",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "policy_acceptances",
+      "export": "policyAcceptances",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "deployments",
+      "export": "deployments",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "deployment_groups",
+      "export": "deploymentGroups",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "deployment_group_memberships",
+      "export": "deploymentGroupMemberships",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "deployment_group_rule_assignments",
+      "export": "deploymentGroupRuleAssignments",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "rule_packages",
+      "export": "rulePackages",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "rule_package_items",
+      "export": "rulePackageItems",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "deployment_group_package_assignments",
+      "export": "deploymentGroupPackageAssignments",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "deployment_credentials",
+      "export": "deploymentCredentials",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "deployment_registration_sessions",
+      "export": "deploymentRegistrationSessions",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "support_cases",
+      "export": "supportCases",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "support_case_messages",
+      "export": "supportCaseMessages",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "ir_cases",
+      "export": "irCases",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "ir_case_detections",
+      "export": "irCaseDetections",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "ir_case_events",
+      "export": "irCaseEvents",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "audit_events",
+      "export": "auditEvents",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "rule_change_requests",
+      "export": "ruleChangeRequests",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "notification_preferences",
+      "export": "notificationPreferences",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "notification_deliveries",
+      "export": "notificationDeliveries",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "webhook_events",
+      "export": "webhookEvents",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "admin_members",
+      "export": "adminMembers",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "startup_applications",
+      "export": "startupApplications",
+      "source": "opencdr-platform/control-plane/db/schema/core.ts"
+    },
+    {
+      "name": "deployment_execution_roles",
+      "export": "deploymentExecutionRoles",
+      "source": "opencdr-platform/control-plane/db/schema/deployment-execution.ts"
+    },
+    {
+      "name": "deployment_change_sets",
+      "export": "deploymentChangeSets",
+      "source": "opencdr-platform/control-plane/db/schema/deployment-execution.ts"
+    },
+    {
+      "name": "rule_definitions",
+      "export": "ruleDefinitions",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_versions",
+      "export": "ruleVersions",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_version_dependencies",
+      "export": "ruleVersionDependencies",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_test_cases",
+      "export": "ruleTestCases",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_test_runs",
+      "export": "ruleTestRuns",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_releases",
+      "export": "ruleReleases",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_release_items",
+      "export": "ruleReleaseItems",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_release_approvals",
+      "export": "ruleReleaseApprovals",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_release_allocations",
+      "export": "ruleReleaseAllocations",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_runtime_observations",
+      "export": "ruleRuntimeObservations",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "detection_triage_dispositions",
+      "export": "detectionTriageDispositions",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_git_sources",
+      "export": "ruleGitSources",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "rule_import_runs",
+      "export": "ruleImportRuns",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "aws_organizations_connections",
+      "export": "awsOrganizationsConnections",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "aws_organization_units",
+      "export": "awsOrganizationUnits",
+      "source": "opencdr-platform/control-plane/db/schema/detection-management.ts"
+    },
+    {
+      "name": "enrichment_connections",
+      "export": "enrichmentConnections",
+      "source": "opencdr-platform/control-plane/db/schema/enrichment.ts"
+    },
+    {
+      "name": "enrichment_jobs",
+      "export": "enrichmentJobs",
+      "source": "opencdr-platform/control-plane/db/schema/enrichment.ts"
+    },
+    {
+      "name": "case_indicators",
+      "export": "caseIndicators",
+      "source": "opencdr-platform/control-plane/db/schema/enrichment.ts"
+    },
+    {
+      "name": "feature_flags",
+      "export": "featureFlags",
+      "source": "opencdr-platform/control-plane/db/schema/feature-flags.ts"
+    },
+    {
+      "name": "fleet_manager_connections",
+      "export": "fleetManagerConnections",
+      "source": "opencdr-platform/control-plane/db/schema/fleet-manager.ts"
+    },
+    {
+      "name": "fleet_manager_agents",
+      "export": "fleetManagerAgents",
+      "source": "opencdr-platform/control-plane/db/schema/fleet-manager.ts"
+    },
+    {
+      "name": "fleet_rollout_jobs",
+      "export": "fleetRolloutJobs",
+      "source": "opencdr-platform/control-plane/db/schema/fleet.ts"
+    },
+    {
+      "name": "incident_io_jobs",
+      "export": "incidentIoJobs",
+      "source": "opencdr-platform/control-plane/db/schema/incident-io.ts"
+    },
+    {
+      "name": "ir_engagements",
+      "export": "irEngagements",
+      "source": "opencdr-platform/control-plane/db/schema/ir-commerce.ts"
+    },
+    {
+      "name": "ir_coverage_grants",
+      "export": "irCoverageGrants",
+      "source": "opencdr-platform/control-plane/db/schema/ir-commerce.ts"
+    },
+    {
+      "name": "ir_obligations",
+      "export": "irObligations",
+      "source": "opencdr-platform/control-plane/db/schema/ir-commerce.ts"
+    },
+    {
+      "name": "ir_allocations",
+      "export": "irAllocations",
+      "source": "opencdr-platform/control-plane/db/schema/ir-commerce.ts"
+    },
+    {
+      "name": "ir_work_logs",
+      "export": "irWorkLogs",
+      "source": "opencdr-platform/control-plane/db/schema/ir-commerce.ts"
+    },
+    {
+      "name": "mcp_mutation_receipts",
+      "export": "mcpMutationReceipts",
+      "source": "opencdr-platform/control-plane/db/schema/mcp.ts"
+    },
+    {
+      "name": "mssp_partners",
+      "export": "msspPartners",
+      "source": "opencdr-platform/control-plane/db/schema/mssp.ts"
+    },
+    {
+      "name": "mssp_members",
+      "export": "msspMembers",
+      "source": "opencdr-platform/control-plane/db/schema/mssp.ts"
+    },
+    {
+      "name": "mssp_clients",
+      "export": "msspClients",
+      "source": "opencdr-platform/control-plane/db/schema/mssp.ts"
+    },
+    {
+      "name": "mssp_assignments",
+      "export": "msspAssignments",
+      "source": "opencdr-platform/control-plane/db/schema/mssp.ts"
+    },
+    {
+      "name": "mssp_allocations",
+      "export": "msspAllocations",
+      "source": "opencdr-platform/control-plane/db/schema/mssp.ts"
+    },
+    {
+      "name": "mssp_bills",
+      "export": "msspBills",
+      "source": "opencdr-platform/control-plane/db/schema/mssp.ts"
+    },
+    {
+      "name": "mssp_retail_payments",
+      "export": "msspRetailPayments",
+      "source": "opencdr-platform/control-plane/db/schema/mssp.ts"
+    },
+    {
+      "name": "push_subscriptions",
+      "export": "pushSubscriptions",
+      "source": "opencdr-platform/control-plane/db/schema/notification-push.ts"
+    },
+    {
+      "name": "pagerduty_jobs",
+      "export": "pagerDutyJobs",
+      "source": "opencdr-platform/control-plane/db/schema/pagerduty.ts"
+    },
+    {
+      "name": "subscription_changes",
+      "export": "subscriptionChanges",
+      "source": "opencdr-platform/control-plane/db/schema/reliability.ts"
+    },
+    {
+      "name": "notification_jobs",
+      "export": "notificationJobs",
+      "source": "opencdr-platform/control-plane/db/schema/reliability.ts"
+    },
+    {
+      "name": "notification_receipts",
+      "export": "notificationReceipts",
+      "source": "opencdr-platform/control-plane/db/schema/reliability.ts"
+    },
+    {
+      "name": "notification_worker",
+      "export": "notificationWorker",
+      "source": "opencdr-platform/control-plane/db/schema/reliability.ts"
+    },
+    {
+      "name": "stripe_catalog",
+      "export": "stripeCatalog",
+      "source": "opencdr-platform/control-plane/db/schema/stripe-catalog.ts"
+    },
+    {
+      "name": "stripe_customers",
+      "export": "stripeCustomers",
+      "source": "opencdr-platform/control-plane/db/schema/stripe-customers.ts"
+    }
+  ],
+  "consumers": [
+    {
+      "source": "opencdr-platform/control-plane/lib/assistant/context.ts",
+      "sha256": "f8dbd67cd564a5370274458f15639ed6b3632a6b70570a8d07e26b20c0a782a5"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/assistant/contracts.ts",
+      "sha256": "56e21e44ce2ebf4b1e9519ac6a5ecf9fd2b53d0dd2f024b459354a4d38b9ff61"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/assistant/knowledge.ts",
+      "sha256": "ce3367e4b110b46460f10d700a21dbbf9086c41c8b0a7c922796729542e6d66b"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/assistant/provider.ts",
+      "sha256": "05b23d725a74810dbf12929c51432132b71ea840e7c869d78ee5dc10cc9c6bec"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/assistant/quota.ts",
+      "sha256": "8d6276b27f8ad9af1adfc0ea9836becbd3eab7a908e8b779f4f4b5a60fcb376f"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/db/repositories/detection-management.ts",
+      "sha256": "7fcc5a139beaf0066b0f2a7662f6d4533c6ee4f0652acb830eef470677f51f46"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/db/repositories/fleet-rollouts.ts",
+      "sha256": "2e928ae00a16b60279a3c387fd2958d0a71240525a8e605b1e167dea596dad19"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/db/repositories/incident-cases.ts",
+      "sha256": "23c1f64351baddf7ae04c42f00d0d27bdb1cfe41d84ebc8cb72be5cf0af24ee0"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/enrichment/catalog.ts",
+      "sha256": "11b7629906477def248a4b787da4c2c837ed9419a6efe8f630e0223a1fc4956f"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/enrichment/indicators.ts",
+      "sha256": "662493c3d4d90713865d1c7fb6c06a3d8e92ba30acc6813875a53f74830be4ed"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/enrichment/ip.ts",
+      "sha256": "25bf1d52980fa6159c42282e19943c0446811c24b4dccb2bdb64858e62f2a5f2"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/enrichment/providers.ts",
+      "sha256": "4578a74224c18072475481524bd966cd363cdd50774e3d6dda79ce42d1abd00e"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/enrichment/repository.ts",
+      "sha256": "3b7a332fbdb4958f9bb31b15c4a1d3533793597327be0328cfb4e25d2a7a057a"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/enrichment/worker.ts",
+      "sha256": "0ade0b9f0acbfe7fbfe73de449a562b68d994ba9ae365c5f59d2d716efe293ef"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/attachments.ts",
+      "sha256": "94f243d70ff1333015a060e1fc399a8f5b6d7ed8c71bc2fcfc39102d88568c53"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/commerce.ts",
+      "sha256": "3c48b95a5a885743ef67964a59f319ac33d9bd97289162970c1f0e51927368d2"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/dispatch.ts",
+      "sha256": "865ec0599aaaf2432fd7c043357f5c6596b425cc7cb8e89e55df4afc7edcfa5a"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/lookup.ts",
+      "sha256": "edd5ea579224b1e4a444a2534b58626b2998d58b3731395163dff8290e9a45f2"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/pagerduty-inbound.ts",
+      "sha256": "921aad541662cce592e16fd509fa1b54a6f9b47044d5b3e97d2ad41b2c582bdc"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/pagerduty-outbox.ts",
+      "sha256": "710aabfa9e8d45136500a2f2511b2e0967c0664923dabfcf1e1b49f064a27346"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/pagerduty.ts",
+      "sha256": "141a8d4e9af0ce58664085074a9cb87bf21198ab1ff872656d04d1cb581e7215"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/payments.ts",
+      "sha256": "59174158585beb835a73efbfb7fc43bfb36d09b545615eaf98a6a03512e5ea0e"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/request.ts",
+      "sha256": "dbede617d7e953b4c728b27e141244119ea8614709e7c03faaf0eda4b305c0e7"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/severity.ts",
+      "sha256": "26c5f2d6a2e7f25c036c6f39fe87ea61e8d988675f8c5fd135bec783023442fa"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/snapshots.ts",
+      "sha256": "b19b2ddd1fdcbabdce70cac83f20dc3ee2bb9ecf996cb9dbe32b79ca75f0f7ce"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/incidents/types.ts",
+      "sha256": "381e765ae62edbf5120ed77b3e4b1e9f01d0666846d19ead14bf01a3049f35a5"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/catalog.ts",
+      "sha256": "618d28c06f40a52527687cae36f0da0b6da94229145ad950a0cabd5778ab4807"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/channels/email.ts",
+      "sha256": "4f350ca670771241167e0de4e94a0604551a19dd3df0f04522aeb77d6ba314f4"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/channels/push.ts",
+      "sha256": "4131164e634928de16fe8443febed908512a59d641fe7f49bd05fe2342ece910"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/dispatch.ts",
+      "sha256": "33ab286dcc872908330c9efb3e42a264b83b2bd985a5167e69fc3478ad6a1b77"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/firebase-config.ts",
+      "sha256": "78f7687cce7aa74fef9b18d42632cb2c763566182c77c0b006d5abcca6c3279d"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/links.ts",
+      "sha256": "f99af066dbcf3a0272c52f48f573d3d2302d6c5b893486bd234c43f82948f7e6"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/matrix.ts",
+      "sha256": "7965574197816b3757be942778bad6155326cb675186d348bb1d2531befb5446"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/outbox.ts",
+      "sha256": "3831e081d77b086face72dec749e2192e59fa0ac43693d32e000ce6444a00d52"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/preferences.ts",
+      "sha256": "a3b5cc8dc02699c0d00230c8adf7603b81cc01b68657b264c340acb259c1770b"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/push-subscriptions.ts",
+      "sha256": "ce276afd87ec36372641dc7e92aa1f4d206aa8126c5d4d606db1b002985111a9"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/receipts.ts",
+      "sha256": "45b86e7fbeee4682ee0f7efb352d4df25d33676360965fe2307cec3a4ae4ed12"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/scheduled.ts",
+      "sha256": "2994cb9b06edf5a216351464b2e2e844462a0900d06aedced21c01d4c97e1d7e"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/notifications/templates/index.ts",
+      "sha256": "6eab0777d44ff686b66fb333cc0a9da13cbcbd37222eaaabfc122273c1d205be"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/opencdr/rollout-worker.ts",
+      "sha256": "8d38d4b7cb5cd8655fc102c725262868b8549573906372c79f335c6c1a08f97f"
+    },
+    {
+      "source": "opencdr-platform/control-plane/lib/support/sync.ts",
+      "sha256": "e9b5f8f24afda0593cb65788da61f436fd7a355ef5a1b75d8c6034455dbb2840"
+    }
+  ]
+}

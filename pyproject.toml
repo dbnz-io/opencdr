@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ocdr"
-version = "1.3.0"
+version = "1.3.1"
 description = "OpenCDR Core — account-local Cloud Detection & Response for AWS"
 readme = "README.md"
 license = "MPL-2.0"
@@ -28,6 +28,7 @@ include = ["src", "src.*"]
 namespaces = true
 
 [tool.setuptools.package-data]
+"src.domain" = ["detection_packages.json"]
 "src.openapi" = ["*.json"]
 
 [tool.ruff]

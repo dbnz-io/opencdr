@@ -1,0 +1,1144 @@
+{
+  "rules": [
+    {
+      "rule_id": "fixture_context_dynamodb",
+      "rule_kind": "signal",
+      "contract_version": "3.2.0",
+      "description": "Synthetic Core context library integration rule.",
+      "enabled": false,
+      "severity": "HIGH",
+      "notify": false,
+      "response_module": "",
+      "playbook": "",
+      "version": 3,
+      "conditions": [
+        {
+          "field": "source",
+          "op": "equals",
+          "value": "cloudtrail"
+        },
+        {
+          "field": "raw_event.detail.recipientAccountId",
+          "op": "in_list",
+          "list_id": "fixture-context-account"
+        },
+        {
+          "field": "raw_event.detail.awsRegion",
+          "op": "in_list",
+          "list_id": "fixture-context-region"
+        },
+        {
+          "field": "api.service",
+          "op": "equals",
+          "value": "dynamodb.amazonaws.com"
+        },
+        {
+          "field": "activity_name",
+          "op": "equals",
+          "value": "DeleteTable"
+        },
+        {
+          "field": "raw_event.detail.requestParameters.tableName",
+          "op": "in_list",
+          "list_id": "fixture-context-critical-dynamodb-tables"
+        },
+        {
+          "field": "raw_event.detail.eventID",
+          "op": "matches",
+          "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+        },
+        {
+          "field": "raw_event.detail.eventTime",
+          "op": "matches",
+          "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+        }
+      ]
+    },
+    {
+      "rule_id": "fixture_context_ec2",
+      "rule_kind": "signal",
+      "contract_version": "3.2.0",
+      "description": "Synthetic Core context library integration rule.",
+      "enabled": false,
+      "severity": "HIGH",
+      "notify": false,
+      "response_module": "",
+      "playbook": "",
+      "version": 3,
+      "conditions": [
+        {
+          "field": "source",
+          "op": "equals",
+          "value": "cloudtrail"
+        },
+        {
+          "field": "raw_event.detail.recipientAccountId",
+          "op": "in_list",
+          "list_id": "fixture-context-account"
+        },
+        {
+          "field": "raw_event.detail.awsRegion",
+          "op": "in_list",
+          "list_id": "fixture-context-region"
+        },
+        {
+          "field": "api.service",
+          "op": "equals",
+          "value": "ec2.amazonaws.com"
+        },
+        {
+          "field": "activity_name",
+          "op": "in",
+          "value": [
+            "StopInstances",
+            "TerminateInstances"
+          ]
+        },
+        {
+          "field": "raw_event.detail.requestParameters.instancesSet.items",
+          "op": "array_any_in_list",
+          "list_id": "fixture-context-critical-ec2-ids",
+          "item_field": "instanceId"
+        },
+        {
+          "field": "raw_event.detail.eventID",
+          "op": "matches",
+          "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+        },
+        {
+          "field": "raw_event.detail.eventTime",
+          "op": "matches",
+          "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+        }
+      ]
+    },
+    {
+      "rule_id": "fixture_context_rds",
+      "rule_kind": "signal",
+      "contract_version": "3.2.0",
+      "description": "Synthetic Core context library integration rule.",
+      "enabled": false,
+      "severity": "HIGH",
+      "notify": false,
+      "response_module": "",
+      "playbook": "",
+      "version": 3,
+      "conditions": [
+        {
+          "field": "source",
+          "op": "equals",
+          "value": "cloudtrail"
+        },
+        {
+          "field": "raw_event.detail.recipientAccountId",
+          "op": "in_list",
+          "list_id": "fixture-context-account"
+        },
+        {
+          "field": "raw_event.detail.awsRegion",
+          "op": "in_list",
+          "list_id": "fixture-context-region"
+        },
+        {
+          "field": "api.service",
+          "op": "equals",
+          "value": "rds.amazonaws.com"
+        },
+        {
+          "field": "activity_name",
+          "op": "equals",
+          "value": "DeleteDBInstance"
+        },
+        {
+          "op": "any_of",
+          "value": [
+            [
+              {
+                "field": "raw_event.detail.requestParameters.dBInstanceIdentifier",
+                "op": "in_list",
+                "list_id": "fixture-context-critical-rds-instance-ids"
+              }
+            ],
+            [
+              {
+                "field": "raw_event.detail.requestParameters.dbInstanceIdentifier",
+                "op": "in_list",
+                "list_id": "fixture-context-critical-rds-instance-ids"
+              }
+            ]
+          ]
+        },
+        {
+          "field": "raw_event.detail.eventID",
+          "op": "matches",
+          "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+        },
+        {
+          "field": "raw_event.detail.eventTime",
+          "op": "matches",
+          "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+        }
+      ]
+    },
+    {
+      "rule_id": "fixture_context_lambda",
+      "rule_kind": "signal",
+      "contract_version": "3.2.0",
+      "description": "Synthetic Core context library integration rule.",
+      "enabled": false,
+      "severity": "HIGH",
+      "notify": false,
+      "response_module": "",
+      "playbook": "",
+      "version": 3,
+      "conditions": [
+        {
+          "field": "source",
+          "op": "equals",
+          "value": "cloudtrail"
+        },
+        {
+          "field": "raw_event.detail.recipientAccountId",
+          "op": "in_list",
+          "list_id": "fixture-context-account"
+        },
+        {
+          "field": "raw_event.detail.awsRegion",
+          "op": "in_list",
+          "list_id": "fixture-context-region"
+        },
+        {
+          "field": "api.service",
+          "op": "equals",
+          "value": "lambda.amazonaws.com"
+        },
+        {
+          "field": "activity_name",
+          "op": "in",
+          "value": [
+            "DeleteFunction",
+            "DeleteFunction20150331"
+          ]
+        },
+        {
+          "field": "raw_event.detail.requestParameters.functionName",
+          "op": "in_list",
+          "list_id": "fixture-context-opencdr-lambda-functions"
+        },
+        {
+          "field": "raw_event.detail.requestParameters.qualifier",
+          "op": "not_exists"
+        },
+        {
+          "field": "raw_event.detail.eventID",
+          "op": "matches",
+          "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+        },
+        {
+          "field": "raw_event.detail.eventTime",
+          "op": "matches",
+          "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+        }
+      ]
+    },
+    {
+      "rule_id": "fixture_context_iam",
+      "rule_kind": "signal",
+      "contract_version": "3.2.0",
+      "description": "Synthetic Core context library integration rule.",
+      "enabled": false,
+      "severity": "HIGH",
+      "notify": false,
+      "response_module": "",
+      "playbook": "",
+      "version": 3,
+      "conditions": [
+        {
+          "field": "source",
+          "op": "equals",
+          "value": "cloudtrail"
+        },
+        {
+          "field": "raw_event.detail.recipientAccountId",
+          "op": "in_list",
+          "list_id": "fixture-context-account"
+        },
+        {
+          "field": "raw_event.detail.awsRegion",
+          "op": "in_list",
+          "list_id": "fixture-context-region"
+        },
+        {
+          "field": "api.service",
+          "op": "equals",
+          "value": "iam.amazonaws.com"
+        },
+        {
+          "field": "activity_name",
+          "op": "in",
+          "value": [
+            "AttachUserPolicy",
+            "AttachRolePolicy",
+            "AttachGroupPolicy"
+          ]
+        },
+        {
+          "field": "raw_event.detail.requestParameters.policyArn",
+          "op": "equals",
+          "value": "arn:aws:iam::aws:policy/AdministratorAccess"
+        },
+        {
+          "op": "any_of",
+          "value": [
+            [
+              {
+                "field": "raw_event.detail.userIdentity.type",
+                "op": "equals",
+                "value": "IAMUser"
+              },
+              {
+                "field": "raw_event.detail.userIdentity.arn",
+                "op": "matches",
+                "value": "^arn:aws:iam::[0-9]{12}:user/[^\\s]+$"
+              },
+              {
+                "field": "raw_event.detail.userIdentity.arn",
+                "op": "not_in_list",
+                "list_id": "fixture-context-expected-admin-arns"
+              }
+            ],
+            [
+              {
+                "field": "raw_event.detail.userIdentity.type",
+                "op": "equals",
+                "value": "AssumedRole"
+              },
+              {
+                "field": "raw_event.detail.userIdentity.sessionContext.sessionIssuer.type",
+                "op": "equals",
+                "value": "Role"
+              },
+              {
+                "field": "raw_event.detail.userIdentity.sessionContext.sessionIssuer.arn",
+                "op": "matches",
+                "value": "^arn:aws:iam::[0-9]{12}:role/[^\\s]+$"
+              },
+              {
+                "field": "raw_event.detail.userIdentity.sessionContext.sessionIssuer.arn",
+                "op": "not_in_list",
+                "list_id": "fixture-context-expected-admin-arns"
+              }
+            ]
+          ]
+        },
+        {
+          "field": "raw_event.detail.eventID",
+          "op": "matches",
+          "value": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$"
+        },
+        {
+          "field": "raw_event.detail.eventTime",
+          "op": "matches",
+          "value": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,9})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+        }
+      ]
+    }
+  ],
+  "lists": [
+    {
+      "list_id": "fixture-context-account",
+      "matcher": "exact",
+      "value_type": "aws_account_id",
+      "description": "Synthetic Core context library integration list.",
+      "labels": [
+        "fixture-context",
+        "synthetic"
+      ],
+      "values": [
+        "111111111111"
+      ]
+    },
+    {
+      "list_id": "fixture-context-critical-dynamodb-tables",
+      "matcher": "exact",
+      "value_type": "resource_id",
+      "description": "Synthetic Core context library integration list.",
+      "labels": [
+        "fixture-context",
+        "synthetic"
+      ],
+      "values": [
+        "FixtureInventoryTable",
+        "arn:aws:dynamodb:us-east-1:111111111111:table/FixtureInventoryTable"
+      ]
+    },
+    {
+      "list_id": "fixture-context-critical-ec2-ids",
+      "matcher": "exact",
+      "value_type": "resource_id",
+      "description": "Synthetic Core context library integration list.",
+      "labels": [
+        "fixture-context",
+        "synthetic"
+      ],
+      "values": [
+        "i-0123456789abcdef0"
+      ]
+    },
+    {
+      "list_id": "fixture-context-critical-rds-instance-ids",
+      "matcher": "exact",
+      "value_type": "resource_id",
+      "description": "Synthetic Core context library integration list.",
+      "labels": [
+        "fixture-context",
+        "synthetic"
+      ],
+      "values": [
+        "fixture-context-db"
+      ]
+    },
+    {
+      "list_id": "fixture-context-expected-admin-arns",
+      "matcher": "exact",
+      "value_type": "arn",
+      "description": "Synthetic Core context library integration list.",
+      "labels": [
+        "fixture-context",
+        "synthetic"
+      ],
+      "values": [
+        "arn:aws:iam::111111111111:role/example-security-admin",
+        "arn:aws:iam::111111111111:user/example-admin"
+      ]
+    },
+    {
+      "list_id": "fixture-context-opencdr-lambda-functions",
+      "matcher": "exact",
+      "value_type": "resource_id",
+      "description": "Synthetic Core context library integration list.",
+      "labels": [
+        "fixture-context",
+        "synthetic"
+      ],
+      "values": [
+        "arn:aws:lambda:us-east-1:111111111111:function:fixture-context-processor",
+        "fixture-context-processor"
+      ]
+    },
+    {
+      "list_id": "fixture-context-region",
+      "matcher": "exact",
+      "value_type": "string",
+      "description": "Synthetic Core context library integration list.",
+      "labels": [
+        "fixture-context",
+        "synthetic"
+      ],
+      "values": [
+        "us-east-1"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "case": "unexpected-iam-user",
+      "expected_rule_ids": [
+        "fixture_context_iam"
+      ],
+      "event": {
+        "source": "aws.iam",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-unexpected-iam-user",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "iam.amazonaws.com",
+          "eventName": "AttachRolePolicy",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/unknown-actor"
+          },
+          "requestParameters": {
+            "policyArn": "arn:aws:iam::aws:policy/AdministratorAccess",
+            "roleName": "fixture-target"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "unexpected-role-issuer",
+      "expected_rule_ids": [
+        "fixture_context_iam"
+      ],
+      "event": {
+        "source": "aws.iam",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-unexpected-role-issuer",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "iam.amazonaws.com",
+          "eventName": "AttachUserPolicy",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "AssumedRole",
+            "arn": "arn:aws:sts::111111111111:assumed-role/unknown-role/session",
+            "sessionContext": {
+              "sessionIssuer": {
+                "type": "Role",
+                "arn": "arn:aws:iam::111111111111:role/unknown-role"
+              }
+            }
+          },
+          "requestParameters": {
+            "policyArn": "arn:aws:iam::aws:policy/AdministratorAccess",
+            "roleName": "fixture-target"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "expected-iam-user",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.iam",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-expected-iam-user",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "iam.amazonaws.com",
+          "eventName": "AttachRolePolicy",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/example-admin"
+          },
+          "requestParameters": {
+            "policyArn": "arn:aws:iam::aws:policy/AdministratorAccess",
+            "roleName": "fixture-target"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "expected-role-issuer",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.iam",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-expected-role-issuer",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "iam.amazonaws.com",
+          "eventName": "AttachUserPolicy",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "AssumedRole",
+            "arn": "arn:aws:sts::111111111111:assumed-role/example-security-admin/session",
+            "sessionContext": {
+              "sessionIssuer": {
+                "type": "Role",
+                "arn": "arn:aws:iam::111111111111:role/example-security-admin"
+              }
+            }
+          },
+          "requestParameters": {
+            "policyArn": "arn:aws:iam::aws:policy/AdministratorAccess",
+            "roleName": "fixture-target"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "missing-role-issuer",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.iam",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-missing-role-issuer",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "iam.amazonaws.com",
+          "eventName": "AttachUserPolicy",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "AssumedRole",
+            "arn": "arn:aws:sts::111111111111:assumed-role/unknown-role/session"
+          },
+          "requestParameters": {
+            "policyArn": "arn:aws:iam::aws:policy/AdministratorAccess",
+            "roleName": "fixture-target"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "ec2-protected-first",
+      "expected_rule_ids": [
+        "fixture_context_ec2"
+      ],
+      "event": {
+        "source": "aws.ec2",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-ec2-protected-first",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "ec2.amazonaws.com",
+          "eventName": "StopInstances",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "instancesSet": {
+              "items": [
+                {
+                  "instanceId": "i-0123456789abcdef0"
+                },
+                {
+                  "instanceId": "i-aaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "ec2-protected-later-denied",
+      "expected_rule_ids": [
+        "fixture_context_ec2"
+      ],
+      "event": {
+        "source": "aws.ec2",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-ec2-protected-later-denied",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "ec2.amazonaws.com",
+          "eventName": "TerminateInstances",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "instancesSet": {
+              "items": [
+                {
+                  "instanceId": "i-aaaaaaaaaaaaaaaaa"
+                },
+                {
+                  "instanceId": "i-0123456789abcdef0"
+                }
+              ]
+            }
+          },
+          "recipientAccountId": "111111111111",
+          "errorCode": "UnauthorizedOperation"
+        }
+      }
+    },
+    {
+      "case": "ec2-response-is-not-request",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.ec2",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-ec2-response-is-not-request",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "ec2.amazonaws.com",
+          "eventName": "StopInstances",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "instancesSet": {
+              "items": [
+                {
+                  "instanceId": "i-aaaaaaaaaaaaaaaaa"
+                }
+              ]
+            }
+          },
+          "recipientAccountId": "111111111111",
+          "responseElements": {
+            "instancesSet": {
+              "items": [
+                {
+                  "instanceId": "i-0123456789abcdef0"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "case": "ec2-other-account",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.ec2",
+        "account": "222222222222",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-ec2-other-account",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "ec2.amazonaws.com",
+          "eventName": "StopInstances",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "instancesSet": {
+              "items": [
+                {
+                  "instanceId": "i-0123456789abcdef0"
+                }
+              ]
+            }
+          },
+          "recipientAccountId": "222222222222"
+        }
+      }
+    },
+    {
+      "case": "ec2-missing-recipient",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.ec2",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-ec2-missing-recipient",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "ec2.amazonaws.com",
+          "eventName": "StopInstances",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "instancesSet": {
+              "items": [
+                {
+                  "instanceId": "i-0123456789abcdef0"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "case": "ec2-other-service",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.lambda",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-ec2-other-service",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "lambda.amazonaws.com",
+          "eventName": "StopInstances",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "instancesSet": {
+              "items": [
+                {
+                  "instanceId": "i-0123456789abcdef0"
+                }
+              ]
+            }
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "ec2-malformed-collection",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.ec2",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-ec2-malformed-collection",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "ec2.amazonaws.com",
+          "eventName": "StopInstances",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "instancesSet": {
+              "items": {
+                "instanceId": "i-0123456789abcdef0"
+              }
+            }
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "rds-identifier",
+      "expected_rule_ids": [
+        "fixture_context_rds"
+      ],
+      "event": {
+        "source": "aws.rds",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-rds-identifier",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "rds.amazonaws.com",
+          "eventName": "DeleteDBInstance",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "dBInstanceIdentifier": "fixture-context-db"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "rds-identifier-form",
+      "expected_rule_ids": [
+        "fixture_context_rds"
+      ],
+      "event": {
+        "source": "aws.rds",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-rds-identifier-form",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "rds.amazonaws.com",
+          "eventName": "DeleteDBInstance",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "dbInstanceIdentifier": "fixture-context-db"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "rds-other-region",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.rds",
+        "account": "111111111111",
+        "region": "us-west-2",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-rds-other-region",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "rds.amazonaws.com",
+          "eventName": "DeleteDBInstance",
+          "awsRegion": "us-west-2",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "dBInstanceIdentifier": "fixture-context-db"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "dynamodb-name",
+      "expected_rule_ids": [
+        "fixture_context_dynamodb"
+      ],
+      "event": {
+        "source": "aws.dynamodb",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-dynamodb-name",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "dynamodb.amazonaws.com",
+          "eventName": "DeleteTable",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "tableName": "FixtureInventoryTable"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "dynamodb-arn",
+      "expected_rule_ids": [
+        "fixture_context_dynamodb"
+      ],
+      "event": {
+        "source": "aws.dynamodb",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-dynamodb-arn",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "dynamodb.amazonaws.com",
+          "eventName": "DeleteTable",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "tableName": "arn:aws:dynamodb:us-east-1:111111111111:table/FixtureInventoryTable"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "lambda-exact-name",
+      "expected_rule_ids": [
+        "fixture_context_lambda"
+      ],
+      "event": {
+        "source": "aws.lambda",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-lambda-exact-name",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "lambda.amazonaws.com",
+          "eventName": "DeleteFunction20150331",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "functionName": "fixture-context-processor"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "lambda-exact-arn",
+      "expected_rule_ids": [
+        "fixture_context_lambda"
+      ],
+      "event": {
+        "source": "aws.lambda",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-lambda-exact-arn",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "lambda.amazonaws.com",
+          "eventName": "DeleteFunction",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "functionName": "arn:aws:lambda:us-east-1:111111111111:function:fixture-context-processor"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "lambda-role-does-not-bypass",
+      "expected_rule_ids": [
+        "fixture_context_lambda"
+      ],
+      "event": {
+        "source": "aws.lambda",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-lambda-role-does-not-bypass",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "lambda.amazonaws.com",
+          "eventName": "DeleteFunction20150331",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "AssumedRole",
+            "arn": "arn:aws:sts::111111111111:assumed-role/example-security-admin/session",
+            "sessionContext": {
+              "sessionIssuer": {
+                "type": "Role",
+                "arn": "arn:aws:iam::111111111111:role/example-security-admin"
+              }
+            }
+          },
+          "requestParameters": {
+            "functionName": "fixture-context-processor"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "lambda-qualified-version",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.lambda",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-lambda-qualified-version",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "lambda.amazonaws.com",
+          "eventName": "DeleteFunction20150331",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "functionName": "fixture-context-processor",
+            "qualifier": "3"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "lambda-unrelated",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.lambda",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-lambda-unrelated",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "lambda.amazonaws.com",
+          "eventName": "DeleteFunction20150331",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "functionName": "fixture-context-processor-backup"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    },
+    {
+      "case": "lambda-normal-code-deploy",
+      "expected_rule_ids": [],
+      "event": {
+        "source": "aws.lambda",
+        "account": "111111111111",
+        "region": "us-east-1",
+        "detail-type": "AWS API Call via CloudTrail",
+        "detail": {
+          "eventID": "synthetic-lambda-normal-code-deploy",
+          "eventTime": "2026-12-05T12:00:00Z",
+          "eventType": "AwsApiCall",
+          "eventSource": "lambda.amazonaws.com",
+          "eventName": "UpdateFunctionCode20150331v2",
+          "awsRegion": "us-east-1",
+          "userIdentity": {
+            "type": "IAMUser",
+            "arn": "arn:aws:iam::111111111111:user/fixture-operator"
+          },
+          "requestParameters": {
+            "functionName": "fixture-context-processor"
+          },
+          "recipientAccountId": "111111111111"
+        }
+      }
+    }
+  ]
+}

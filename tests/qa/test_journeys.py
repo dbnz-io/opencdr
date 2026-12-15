@@ -71,6 +71,50 @@ def test_rule_lifecycle_and_access_control(app, monkeypatch):
     app.call("GET", "/help")
 
 
+def test_native_event_retry_keeps_one_detection_feed_record_and_notification(app):
+    import boto3
+
+    from src.infra.detection_feed import DetectionFeed
+
+    app.rule(response_module="")
+    event = app.event()
+    app.ingest(event)
+    first = app.rows("signals")[0]
+    # Re-evaluate the original AWS event, not only the existing SQS payload.
+    app.ingest(event)
+    assert len(app.rows("signals")) == 1
+    assert len(app.rows("alerts")) == len(app.rows("outbox")) == 1
+    feed = DetectionFeed(boto3.client("dynamodb"), app.tables["detection_feed"].name)
+    page = feed.page()
+    assert len(page["items"]) == 1
+    assert page["items"][0]["detection_id"] == first["detection_id"]
+    app.publish()
+    app.consume("notifications", app.notifier)
+    assert len(app.receive("mailbox")["Records"]) == 1
+
+
+def test_native_retry_recovers_a_failed_delivery_intent_after_signal_enqueue(app, monkeypatch):
+    from src.infra.aws_handler import AwsHandler
+
+    app.rule(response_module="")
+    event = app.event()
+    original = AwsHandler.put_alert_with_outbox
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("temporary transaction failure")
+
+    monkeypatch.setattr(AwsHandler, "put_alert_with_outbox", unavailable)
+    with pytest.raises(RuntimeError, match="transaction failure"):
+        app.processor.lambda_handler(event, None)
+    # The successful enqueue is independent of the later failure. Persist it.
+    app.consume("signals_write", app.signal_writer)
+    assert len(app.rows("signals")) == 1
+    assert not app.rows("alerts") and not app.rows("outbox")
+    monkeypatch.setattr(AwsHandler, "put_alert_with_outbox", original)
+    app.ingest(event)
+    assert len(app.rows("signals")) == len(app.rows("alerts")) == len(app.rows("outbox")) == 1
+
+
 def test_unmatched_and_unsupported_events_have_no_effects(app):
     app.rule(response_module="")
     event = app.event()
@@ -126,8 +170,12 @@ def test_response_and_api_requested_rollback(app, monkeypatch):
         success=True,
         details={},
     )
-    monkeypatch.setattr(app.responder, "_get_dredge", lambda role_arn=None: dredge)
-    monkeypatch.setattr(app.ir_rollback, "_get_dredge", lambda role_arn=None: dredge)
+    monkeypatch.setattr(
+        app.responder, "_get_dredge", lambda role_arn=None, force_dry_run=False: dredge
+    )
+    monkeypatch.setattr(
+        app.ir_rollback, "_get_dredge", lambda role_arn=None, force_dry_run=False: dredge
+    )
     app.rule()
     app.ingest(app.event())
     app.publish()

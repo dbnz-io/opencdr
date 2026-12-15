@@ -14,8 +14,15 @@ Usage:
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+
+if not os.getenv("OPENCDR_DEPLOY_WRAPPED"):
+    print(
+        "DEPRECATED: use 'opencdr-deploy --deployment NAME test local ...'.",
+        file=sys.stderr,
+    )
 
 # Make project root importable
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -47,10 +54,10 @@ def load_json(path: Path) -> dict:
 
 
 def load_signal_rules() -> list:
-    # Recursive: rule files live in per-source subfolders (cloudtrail/,
-    # guardduty/, and any future source folder added the same way).
+    from catalog_files import catalog_files
+
     rules = []
-    for path in sorted(RULES_DIR.rglob("*.json")):
+    for path in catalog_files(RULES_DIR):
         rule = load_json(path)
         if rule.get("rule_kind") == "signal":
             rules.append(rule)

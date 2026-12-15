@@ -15,6 +15,7 @@ from dredge.aws_ir.models import OperationResult
 from ..infra.aws_handler import ttl_expires_at
 from ..infra.logger import Logger
 from ..infra.metrics import emit_metric
+from ..infra.response_outcomes import installed, observe
 from ..infra.xray_setup import patch_boto3
 from .responder import (
     RATE_LIMIT_MAX_ACTIONS,
@@ -102,6 +103,23 @@ def _process_record(
         )
         return
 
+    from .reviewed_jobs import RollbackGuard
+    from .reviewed_mutations import enforced
+
+    guard = None
+    if enforced():
+        if not isinstance(payload, dict) or set(payload) != {"reviewed_job"}:
+            logger.error(
+                event_name="IR_ROLLBACK_REVIEW_REQUIRED",
+                event_type="ERROR",
+                message="Unreviewed rollback queue message denied",
+            )
+            return
+        roles = boto3.resource("dynamodb").Table(os.environ["IR_ACCOUNT_ROLES_TABLE_NAME"])
+        guard = RollbackGuard(payload["reviewed_job"], _ir_actions_table, roles)
+        if not guard.preflight():
+            return
+        payload = guard.row["operation"]
     detection_id = payload.get("detection_id")
 
     if not detection_id:
@@ -122,11 +140,18 @@ def _process_record(
         )
         return
 
-    resp = _ir_actions_table.get_item(Key={"detection_id": detection_id})
+    resp = _ir_actions_table.get_item(Key={"detection_id": detection_id}, ConsistentRead=True)
     item = resp.get("Item")
+    outcome_logger = (
+        observe(logger, "rollback", item or {"detection_id": detection_id}, record, guard=guard)
+        if guard
+        else observe(logger, "rollback", item or {"detection_id": detection_id}, record)
+    )
+    if outcome_logger is None:
+        return
 
     if not item:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_ACTION_NOT_FOUND",
             event_type="ERROR",
             message="No recorded IR action for this detection_id, skipping rollback",
@@ -134,10 +159,17 @@ def _process_record(
         )
         return
 
+    if installed() and type(item.get("dry_run")) is not bool:
+        outcome_logger.error(
+            event_name="IR_ROLLBACK_ORIGINAL_MODE_UNKNOWN",
+            message="Original execution mode is unknown; reconcile legacy action before rollback",
+        )
+        return
+
     response_module = item.get("response_module")
 
     if not item.get("rollback_supported"):
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_NOT_SUPPORTED",
             event_type="ERROR",
             message="This action's rollback is not supported (no captured rollback state), skipping",
@@ -146,13 +178,13 @@ def _process_record(
         _mark_rollback_status(
             detection_id,
             status="failed",
-            logger=logger,
+            logger=outcome_logger,
             error="Rollback is not supported for this action",
         )
         return
 
     if item.get("rolled_back"):
-        logger.info(
+        outcome_logger.info(
             event_name="IR_ROLLBACK_ALREADY_DONE",
             event_type="PROCESSING",
             message="Action already rolled back, skipping",
@@ -163,7 +195,7 @@ def _process_record(
     handler = ROLLBACK_MODULE_HANDLERS.get(response_module)
 
     if not handler:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_UNKNOWN_MODULE",
             event_type="ERROR",
             message="No rollback handler registered for this response_module",
@@ -172,7 +204,7 @@ def _process_record(
         _mark_rollback_status(
             detection_id,
             status="failed",
-            logger=logger,
+            logger=outcome_logger,
             error=f"No rollback handler registered for {response_module}",
         )
         return
@@ -180,21 +212,24 @@ def _process_record(
     role_arn = item.get("role_arn")
 
     if not role_arn:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_NO_ROLE_ARN",
             event_type="ERROR",
             message="Recorded action has no role_arn, cannot assume role for rollback",
             details={"detection_id": detection_id, "response_module": response_module},
         )
         _mark_rollback_status(
-            detection_id, status="failed", logger=logger, error="Recorded action has no role_arn"
+            detection_id,
+            status="failed",
+            logger=outcome_logger,
+            error="Recorded action has no role_arn",
         )
         return
 
     try:
         rollback_kwargs = json.loads(item.get("rollback_kwargs") or "{}")
     except json.JSONDecodeError as e:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_INVALID_STATE",
             event_type="ERROR",
             message="Stored rollback_kwargs is not valid JSON",
@@ -207,7 +242,7 @@ def _process_record(
         _mark_rollback_status(
             detection_id,
             status="failed",
-            logger=logger,
+            logger=outcome_logger,
             error="Stored rollback state is corrupt (invalid JSON)",
         )
         return
@@ -218,7 +253,7 @@ def _process_record(
     try:
         recent_count = _recent_action_count()
     except Exception as e:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_RATE_LIMIT_CHECK_FAILED",
             event_type="ERROR",
             message="Failed to check rollback rate limit; skipping",
@@ -231,13 +266,13 @@ def _process_record(
         _mark_rollback_status(
             detection_id,
             status="failed",
-            logger=logger,
+            logger=outcome_logger,
             error="Failed to check the rollback rate limit",
         )
         return
 
     if recent_count >= RATE_LIMIT_MAX_ACTIONS:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_CIRCUIT_BREAKER_TRIPPED",
             event_type="PROCESSING",
             message=(
@@ -256,15 +291,19 @@ def _process_record(
         _mark_rollback_status(
             detection_id,
             status="failed",
-            logger=logger,
+            logger=outcome_logger,
             error=f"Rollback rate limit exceeded ({recent_count}/{RATE_LIMIT_MAX_ACTIONS} in {RATE_LIMIT_WINDOW_MINUTES}m) -- try again shortly",
         )
         return
 
     try:
-        dredge = _get_dredge(role_arn)
+        dredge = (
+            _get_dredge(role_arn, force_dry_run=True)
+            if item.get("dry_run") is True or (outcome_logger.row and outcome_logger.row["dry_run"])
+            else _get_dredge(role_arn)
+        )
     except Exception as e:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_ASSUME_ROLE_FAILED",
             event_type="ERROR",
             message="Failed to assume the recorded IR role; skipping rollback",
@@ -276,14 +315,19 @@ def _process_record(
             },
         )
         _mark_rollback_status(
-            detection_id, status="failed", logger=logger, error=f"Failed to assume {role_arn}: {e}"
+            detection_id,
+            status="failed",
+            logger=outcome_logger,
+            error=f"Failed to assume {role_arn}: {e}",
         )
         return
 
+    if not outcome_logger.start():
+        return
     try:
         result = handler(dredge, rollback_kwargs)
     except Exception as e:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLLBACK_EXCEPTION",
             event_type="ERROR",
             message="Exception while executing rollback action",
@@ -293,10 +337,10 @@ def _process_record(
                 "error": repr(e),
             },
         )
-        _mark_rollback_status(detection_id, status="failed", logger=logger, error=str(e))
+        _mark_rollback_status(detection_id, status="failed", logger=outcome_logger, error=str(e))
         return
 
-    log_fn = logger.info if result.success else logger.error
+    log_fn = outcome_logger.info if result.success else outcome_logger.error
     event_name = "IR_ROLLBACK_SUCCESS" if result.success else "IR_ROLLBACK_FAILED"
 
     emit_metric(
@@ -336,7 +380,7 @@ def _process_record(
                 },
             )
         except Exception as e:
-            logger.error(
+            outcome_logger.error(
                 event_name="IR_ROLLBACK_STATE_UPDATE_FAILED",
                 event_type="ERROR",
                 message="Rollback executed successfully but failed to mark it as rolled back",
@@ -353,7 +397,7 @@ def _process_record(
                 detection_id=detection_id,
                 response_module=response_module,
                 result=result,
-                logger=logger,
+                logger=outcome_logger,
             )
     else:
         # The undo call itself reached AWS and was rejected (permissions,
@@ -365,7 +409,7 @@ def _process_record(
         _mark_rollback_status(
             detection_id,
             status="failed",
-            logger=logger,
+            logger=outcome_logger,
             error="; ".join(result.errors)
             if result.errors
             else "Rollback action failed (no error detail returned)",
@@ -391,6 +435,7 @@ def _notify_rollback_success(
     try:
         payload = {
             "type": "rollback_success",
+            "dry_run": result.details.get("dry_run") is True or item.get("dry_run") is True,
             "notify": True,
             "detection_id": detection_id,
             "rule_id": item.get("rule_id"),
@@ -440,10 +485,19 @@ def lambda_handler(event: dict, context) -> dict:
         request_id=request_id,
     )
 
+    failures = []
     for record in event.get("Records", []):
-        _process_record(record, request_id, record.get("receiptHandle"), logger)
-
-    return {"statusCode": 200}
+        try:
+            _process_record(record, request_id, record.get("receiptHandle"), logger)
+        except Exception:
+            if not installed() and os.getenv("OUTCOME_JOURNAL_REQUIRED") != "true":
+                raise
+            failures.append({"itemIdentifier": record["messageId"]})
+            logger.error(
+                event_name="IR_ROLLBACK_PROCESSING_ERROR",
+                message="Rollback processing could not complete; retry is guarded by the outcome journal",
+            )
+    return {"statusCode": 200, "batchItemFailures": failures}
 
 
 # ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@ import os
 from datetime import UTC, datetime
 from typing import Any
 
-from boto3.dynamodb.types import TypeDeserializer
+from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
 from .aws_handler import AwsHandler
@@ -69,16 +69,42 @@ def get_rule_catalog_metadata(aws: AwsHandler) -> dict[str, Any]:
     return _unmarshal_item(item) if item else {}
 
 
-def mark_rule_catalog_observed(aws: AwsHandler, *, evaluator: str, generation: str) -> None:
+def mark_rule_catalog_observed(
+    aws: AwsHandler, *, evaluator: str, generation: str, rules: list[dict] | None = None
+) -> None:
     if evaluator not in {"signal", "correlation"}:
         raise ValueError("evaluator must be signal or correlation")
     table_name = os.environ.get("DETECTION_RULES_TABLE_NAME", "")
     if not table_name or not generation:
         return
+    # Observations describe one cache load, never all workers or successful matches.
+    # The generation guard prevents a load racing a catalog publication from
+    # attesting the newer generation. A mismatched snapshot remains unknown.
+    if rules is not None:
+        from ..management.runtime_evidence import rule_metadata
+
+        observed = datetime.now(UTC).isoformat()
+        snapshot = {
+            **rule_metadata(rules),
+            "generation": generation,
+            "observed_at": observed,
+            "scope": "one_evaluator_cache_load",
+        }
+        aws._ddb.update_item(
+            TableName=table_name,
+            Key=_CATALOG_KEY,
+            UpdateExpression=f"SET {evaluator}_runtime_evidence = :evidence",
+            ConditionExpression="generation = :generation",
+            ExpressionAttributeValues={
+                ":evidence": TypeSerializer().serialize(snapshot),
+                ":generation": {"S": generation},
+            },
+        )
     aws._ddb.update_item(
         TableName=table_name,
         Key=_CATALOG_KEY,
         UpdateExpression=f"SET {evaluator}_observed_generation = :generation, {evaluator}_observed_at = :observed",
+        ConditionExpression="generation = :generation",
         ExpressionAttributeValues={
             ":generation": {"S": generation},
             ":observed": {"S": datetime.now(UTC).isoformat()},
@@ -129,6 +155,7 @@ def load_detection_rules(
         while True:
             kwargs: dict[str, Any] = {
                 "TableName": table_name,
+                "ConsistentRead": True,
                 "KeyConditionExpression": "#pk = :rk",
                 "ExpressionAttributeNames": expr_attr_names,
                 "ExpressionAttributeValues": expr_attr_values,

@@ -298,3 +298,133 @@ class TestRunDetection:
         detections = run_detection(make_event(), rules)
         ids = [d["detection_id"] for d in detections]
         assert len(set(ids)) == 2
+
+    def test_native_retry_preserves_match_identity_but_records_new_processing_time(self):
+        rule = make_rule([{"field": "activity_name", "op": "exists"}], rev=3)
+        first = run_detection(make_event(), [rule])[0]
+        second = run_detection(make_event(), [rule])[0]
+        assert first["detection_id"] == second["detection_id"]
+        assert first["identity_version"] == "opencdr.detection-id/1"
+        assert first["event_time"] == "2026-01-01T00:00:00Z"
+        assert first["timestamp"] != second["timestamp"]
+
+    def test_source_scope_finding_update_and_rule_revision_distinguish_matches(self):
+        rule = make_rule([{"field": "activity_name", "op": "exists"}], rev=3)
+        identities = {
+            run_detection(event, [candidate])[0]["detection_id"]
+            for event, candidate in [
+                (make_event(), rule),
+                (make_event(cloud_account_id="222222222222"), rule),
+                (make_event(cloud_region="us-west-2"), rule),
+                (make_event(time="2026-01-02T00:00:00Z"), rule),
+                (make_event(), {**rule, "rev": 4}),
+            ]
+        }
+        assert len(identities) == 5
+
+    def test_dependency_versions_and_portable_numeric_types_are_part_of_identity(self):
+        from decimal import Decimal
+
+        from src.domain.detection_engine import build_detection_event
+
+        rule = make_rule([{"field": "activity_name", "op": "exists"}], rev=3)
+        first = build_detection_event(make_event(), rule, list_versions={"allow": 1})
+        replay = build_detection_event(
+            make_event(), {**rule, "rev": Decimal("3")}, list_versions={"allow": Decimal("1")}
+        )
+        changed = build_detection_event(make_event(), rule, list_versions={"allow": 2})
+        assert first["detection_id"] == replay["detection_id"]
+        assert first["detection_id"] != changed["detection_id"]
+
+
+def test_boolean_equals_requires_actual_boolean_type():
+    event = {"raw_event": {"flag": False}}
+    assert evaluate_condition(
+        event, {"field": "raw_event.flag", "op": "boolean_equals", "value": False}
+    )
+    assert not evaluate_condition(
+        event, {"field": "raw_event.flag", "op": "boolean_equals", "value": True}
+    )
+    assert not evaluate_condition(
+        event, {"field": "raw_event.flag", "op": "boolean_equals", "value": "false"}
+    )
+    assert not evaluate_condition(
+        {"raw_event": {"flag": "false"}},
+        {"field": "raw_event.flag", "op": "boolean_equals", "value": False},
+    )
+
+
+def test_array_contains_uses_exact_scalar_membership_and_decimal_numbers():
+    from decimal import Decimal
+
+    condition = {"field": "raw_event.values", "op": "array_contains", "value": "all"}
+    assert evaluate_condition({"raw_event": {"values": ["all"]}}, condition)
+    assert not evaluate_condition({"raw_event": {"values": ["not-all"]}}, condition)
+    assert not evaluate_condition({"raw_event": {"values": "all"}}, condition)
+    assert not evaluate_condition(
+        {"raw_event": {"values": [True]}},
+        {"field": "raw_event.values", "op": "array_contains", "value": 1},
+    )
+    assert evaluate_condition(
+        {"raw_event": {"values": [Decimal("2")]}},
+        {"field": "raw_event.values", "op": "array_contains", "value": 2},
+    )
+
+
+def test_any_of_operator_is_or_of_bounded_and_groups():
+    event = make_event(
+        activity_name="UpdateTrail",
+        api=ApiCall(service="cloudtrail.amazonaws.com"),
+        raw_event={"detail": {"requestParameters": {"enableLogFileValidation": False}}},
+    )
+    rule = make_rule(
+        [
+            {"field": "api.service", "op": "equals", "value": "cloudtrail.amazonaws.com"},
+            {
+                "op": "any_of",
+                "value": [
+                    [{"field": "activity_name", "op": "equals", "value": "StopLogging"}],
+                    [
+                        {"field": "activity_name", "op": "equals", "value": "UpdateTrail"},
+                        {
+                            "field": "raw_event.detail.requestParameters.enableLogFileValidation",
+                            "op": "boolean_equals",
+                            "value": False,
+                        },
+                    ],
+                ],
+            },
+        ]
+    )
+    assert rule_matches(event, rule)
+    benign = make_event(
+        activity_name="UpdateTrail",
+        api=ApiCall(service="cloudtrail.amazonaws.com"),
+        raw_event={"detail": {"requestParameters": {"s3BucketName": "logs"}}},
+    )
+    assert not rule_matches(benign, rule)
+
+
+def test_any_of_fails_closed_for_malformed_or_oversized_legacy_groups():
+    event = make_event()
+    base = [{"field": "api.service", "op": "equals", "value": "iam.amazonaws.com"}]
+    nested = [{"field": "activity_name", "op": "equals", "value": "CreateUser"}]
+    assert not rule_matches(
+        event,
+        make_rule(base + [{"op": "any_of", "value": [[{"op": "any_of", "value": [nested]}]]}]),
+    )
+    assert not rule_matches(event, make_rule(base + [{"op": "any_of", "value": [nested] * 9}]))
+    assert not rule_matches(
+        event,
+        make_rule(
+            base
+            + [
+                {
+                    "op": "any_of",
+                    "value": [
+                        [{"field": "activity_name", "op": "equals", "value": "CreateUser"}] * 17
+                    ],
+                }
+            ]
+        ),
+    )

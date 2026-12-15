@@ -24,3 +24,6 @@ aws-xray-sdk>=2.12.0
 # is independently hash-pinned. A changed archive fails installation instead
 # of silently changing the incident-response implementation.
 dredge @ https://github.com/dbnz-io/dredge/archive/63eeae6e8823cff3b9bdd00cacdc9129d5d469cb.tar.gz#sha256=9459e2a0f7c760dfdba1aa55f974b295c80f8717254d3b54cad519c882b9c263
+
+# Security floor for transitive requests-oauthlib (CVE-2026-49272).
+oauthlib>=4.0.1

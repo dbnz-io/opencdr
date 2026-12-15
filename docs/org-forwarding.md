@@ -64,16 +64,16 @@ This creates `OrgForwarderBusPolicy` — an `AWS::Events::EventBusPolicy` that o
 
 ```bash
 # One account:
-./scripts/setup_org_forwarding.sh --stage dev --profile member-a
+opencdr-deploy --deployment <name> coverage accounts --stage dev --profile member-a
 
 # Several at once:
-./scripts/setup_org_forwarding.sh --stage dev --profiles member-a,member-b,member-c
+opencdr-deploy --deployment <name> coverage accounts --stage dev --profiles member-a,member-b,member-c
 
 # Central account not your default AWS CLI profile:
-./scripts/setup_org_forwarding.sh --stage dev --central-profile security-account --profiles member-a,member-b
+opencdr-deploy --deployment <name> coverage accounts --stage dev --central-profile security-account --profiles member-a,member-b
 
 # Preview without deploying anything:
-./scripts/setup_org_forwarding.sh --stage dev --profiles member-a --dry-run
+opencdr-deploy --deployment <name> coverage accounts --stage dev --profiles member-a --dry-run
 ```
 
 Each named profile must already be configured (`aws configure --profile <name>`, or however your org's SSO issues per-account credentials) — this script doesn't create profiles, only uses them. `--profile` (singular) and `--profiles` (comma-separated) are interchangeable, same convenience as [`setup_region_forwarding.sh`](region-forwarding.md).
@@ -86,7 +86,7 @@ The script reads `DefaultEventBusArn` from the central account's stack outputs (
 ## Removing a member account
 
 ```bash
-./scripts/setup_org_forwarding.sh --stage dev --profile member-a --remove
+opencdr-deploy --deployment <name> coverage accounts --stage dev --profile member-a --remove
 ```
 
 Deletes that account's forwarder stack (waited on to confirm it actually completes). Safe against an account never onboarded — `DeleteStack` is idempotent. Doesn't touch or require the central stack at all, same as region-forwarding's `--remove`.

@@ -44,6 +44,34 @@ VALID_BODY = {
 }
 
 
+def test_guarded_ir_role_update_bumps_revision_and_does_not_persist_guard():
+    with patch.object(api, "ir_account_roles_table") as table:
+        response = api._handle_upsert_ir_role("222222222222", {**VALID_BODY, "expected_rev": 4})
+    assert response["statusCode"] == 200
+    assert body_of(response)["rev"] == 5
+    assert "expected_rev" not in table.put_item.call_args.kwargs["Item"]
+    assert "ConditionExpression" in table.put_item.call_args.kwargs
+
+
+def test_guarded_ir_role_update_refuses_concurrent_modification():
+    from botocore.exceptions import ClientError
+
+    with patch.object(api, "ir_account_roles_table") as table:
+        table.put_item.side_effect = ClientError(
+            {"Error": {"Code": "ConditionalCheckFailedException"}}, "PutItem"
+        )
+        response = api._handle_upsert_ir_role("222222222222", {**VALID_BODY, "expected_rev": 1})
+    assert response["statusCode"] == 409
+
+
+def test_legacy_ir_role_update_advances_revision():
+    with patch.object(api, "ir_account_roles_table") as table:
+        response = api._handle_upsert_ir_role("222222222222", dict(VALID_BODY))
+    assert response["statusCode"] == 200
+    assert table.put_item.call_args.kwargs["Item"]["rev"] == 1
+    assert "ConditionExpression" in table.put_item.call_args.kwargs
+
+
 class TestListIrRoles:
     def test_list_returns_items(self):
         with patch.object(api, "ir_account_roles_table") as mock_table:

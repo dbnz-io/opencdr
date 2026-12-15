@@ -18,6 +18,7 @@ This is the deep-reference documentation set. For a fast-start overview and copy
 - [Observability](observability.md) — dashboard, custom metrics, tracing, alarm delivery, and the cost budget
 - [Data Archival](data-archival.md) — why signals/alerts/logs TTL out of DynamoDB, where they go first (S3, Parquet), and how to query the archive
 - [Deployment](deployment.md) — standing up a new deployment, CI/CD, what's automatic vs. manual
+- [Operator CLI migration](operator-cli-migration.md) — supported deployer commands and the Core-script compatibility period
 - [`opencdr-deploy`](https://github.com/dbnz-io/opencdr-deploy) — separately released manager for named installations, immutable artifacts, feature updates, and operational scripts
 - [Security shared-responsibility model](shared-responsibility.md) — what OpenCDR secures, what the customer chooses, and the cost/tradeoff boundary
 - [Production deployment decisions](production-deployment.md) — implementation guidance for customer-owned authentication, network, recovery, and promotion controls
@@ -84,3 +85,15 @@ This is the deep-reference documentation set. For a fast-start overview and copy
 | How do I report a security vulnerability in OpenCDR itself? | [`SECURITY.md`](../SECURITY.md) |
 | How do I contribute a rule, bug fix, or feature? | [`CONTRIBUTING.md`](../CONTRIBUTING.md) |
 
+
+- [Indexed detection queries](detection-queries.md): shared Core/Fleet API, preview browser, pagination and coverage.
+- [Detection consumer receipts](detection-consumers.md): dedicated IAM delivery access, acknowledgements, recovery and manual checks.
+
+- [Historical backfill and gap recovery](detection-backfill.md): bounded retained-source import, explicit accepted uncertainty, Deploy/MCP operations and measurement points.
+- [Detection consumer ownership handoff](detection-handoffs.md): reviewed recovery after a worker role changes, preserved progress, separate administrator/worker authority and manual verification.
+- [Detection feed storage recovery](detection-feed-recovery.md): physical table identity, reviewed generation rotation, explicit replay, paused Fleet recovery and cost measurements.
+
+P2 candidate: [case connector reports, active lookup and retained response outcomes](case-connectors-and-outcomes.md)
+includes deployment boundaries, manual negative tests and cost measurement points.
+
+- [Reviewed detection activation](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/detection-activation.md): runtime-bound read gating, deployment interlock, operator review and acceptance measurements (matching Deploy repository).

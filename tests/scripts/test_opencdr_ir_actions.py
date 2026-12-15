@@ -164,7 +164,9 @@ class TestIrActionsRollback:
                 api_response=(400, {"message": "Rollback is not supported for this action"})
             )
         assert exc_info.value.code == 1
-        assert "not supported" in capsys.readouterr().out.lower()
+        output = capsys.readouterr().out.lower()
+        assert "request was rejected" in output
+        assert "not supported" not in output
 
     def test_409_already_rolled_back_exits_1(self, capsys):
         with pytest.raises(SystemExit) as exc_info:
@@ -172,7 +174,9 @@ class TestIrActionsRollback:
                 api_response=(409, {"message": "This action has already been rolled back"})
             )
         assert exc_info.value.code == 1
-        assert "already been rolled back" in capsys.readouterr().out.lower()
+        output = capsys.readouterr().out.lower()
+        assert "current action state" in output
+        assert "already been rolled back" not in output
 
     def test_other_error_status_exits(self):
         with pytest.raises(SystemExit):

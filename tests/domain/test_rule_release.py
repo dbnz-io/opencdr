@@ -69,3 +69,27 @@ def test_manifest_allows_external_list_dependency_and_rejects_embedded_lists():
     result = validate_manifest(manifest([rule("admins", kind="list"), dependent]))
     assert result["valid"] is False
     assert result["errors"][-1]["code"] == "lists_are_independent"
+
+
+def test_reviewed_plan_changes_when_an_observed_revision_or_removal_set_changes():
+    from src.domain.rule_release import plan_digest
+
+    current = [{**rule("one"), "rev": 1}]
+    desired = manifest([rule("one")])
+    original = plan_digest(current, desired)
+    assert plan_digest([{**current[0], "rev": 2}], desired) != original
+    assert plan_digest(current + [{**rule("extra"), "release_id": "prior"}], desired) != original
+    assert plan_digest(current, {**desired, "expected_plan_digest": original}) == original
+
+
+def test_existing_3_0_manifests_remain_valid_but_new_operators_require_3_1():
+    old = manifest([rule("old")], contract_version="3.0.0")
+    assert validate_manifest(old)["valid"]
+    for condition in [
+        {"op": "any_of", "value": [[{"field": "activity_name", "op": "equals", "value": "x"}]]},
+        {"field": "raw_event.flag", "op": "boolean_equals", "value": False},
+        {"field": "raw_event.values", "op": "array_contains", "value": "all"},
+    ]:
+        candidate = {**rule("new"), "conditions": [condition]}
+        assert not validate_manifest(manifest([candidate], contract_version="3.0.0"))["valid"]
+        assert validate_manifest(manifest([candidate], contract_version="3.1.0"))["valid"]

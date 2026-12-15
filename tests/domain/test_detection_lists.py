@@ -1,6 +1,10 @@
 import pytest
 
-from src.domain.detection_lists import list_matches, validate_list_document
+from src.domain.detection_lists import (
+    list_matches,
+    referenced_list_versions,
+    validate_list_document,
+)
 
 
 def test_exact_matcher_compares_normalized_strings():
@@ -35,3 +39,20 @@ def test_validation_requires_non_empty_values_and_supported_matcher():
         validate_list_document({"list_id": "empty", "matcher": "exact", "values": []})
     with pytest.raises(ValueError, match="matcher"):
         validate_list_document({"list_id": "bad", "matcher": "regex", "values": ["x"]})
+
+
+def test_list_dependency_versions_are_found_inside_any_of_groups():
+    rule = {
+        "rule_id": "grouped",
+        "conditions": [
+            {
+                "op": "any_of",
+                "value": [
+                    [{"field": "actor.user_name", "op": "in_list", "list_id": "admins"}],
+                    [{"field": "actor.user_name", "op": "in_list", "list_id": "breakglass"}],
+                ],
+            }
+        ],
+    }
+    lists = {"admins": {"version": 4}, "breakglass": {"version": 7}}
+    assert referenced_list_versions(rule, lists) == {"admins": 4, "breakglass": 7}

@@ -21,6 +21,7 @@ from ..infra.delivery_state import AlreadyDelivered, DeliveryBusy, DeliveryState
 from ..infra.logger import Logger
 from ..infra.metrics import emit_metric
 from ..infra.partition_keys import day_bucket_key
+from ..infra.response_outcomes import installed, observe
 from ..infra.xray_setup import patch_boto3
 
 patch_boto3()
@@ -182,21 +183,22 @@ def _resolve_role_arn(account_id: str | None) -> str | None:
     return resolved
 
 
-def _get_dredge(role_arn: str) -> Dredge:
+def _get_dredge(role_arn: str, *, force_dry_run: bool = False) -> Dredge:
     """Build (and cache) a Dredge client that assumes role_arn."""
     now = time.monotonic()
-    cached = _dredge_cache.get(role_arn)
+    cache_key = role_arn + (":dry-run" if force_dry_run else "")
+    cached = _dredge_cache.get(cache_key)
     if cached is not None and (now - cached[1]) < DREDGE_CACHE_TTL_SECONDS:
         return cached[0]
 
     region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1"
-    dry_run = os.environ.get("DREDGE_DRY_RUN", "true").lower() == "true"
+    dry_run = force_dry_run or os.environ.get("DREDGE_DRY_RUN", "true").lower() == "true"
 
     auth_cfg = AwsAuthConfig(role_arn=role_arn, region_name=region)
     dredge_config = DredgeConfig(region_name=region, dry_run=dry_run)
     dredge = Dredge(auth=auth_cfg, config=dredge_config)
 
-    _dredge_cache[role_arn] = (dredge, now)
+    _dredge_cache[cache_key] = (dredge, now)
     return dredge
 
 
@@ -233,14 +235,15 @@ def lambda_handler(event: dict, context) -> dict:
     )
     records = event.get("Records", [])
 
+    failures = []
     for record in records:
         receipt_handle = None
         try:
             receipt_handle = record.get("receiptHandle") if isinstance(record, dict) else None
             _process_record(record, request_id, receipt_handle, logger)
         except Exception as e:
-            # We *log* but do not re-raise, so the batch is acknowledged.
-            # If you prefer at-least-once execution, re-raise instead.
+            if installed() or os.getenv("OUTCOME_JOURNAL_REQUIRED") == "true":
+                failures.append({"itemIdentifier": record["messageId"]})
             logger.error(
                 event_name="IR_RECORD_PROCESSING_ERROR",
                 event_type="ERROR",
@@ -254,6 +257,7 @@ def lambda_handler(event: dict, context) -> dict:
     # SQS integration doesn't use this, but it's nice for tests/logs.
     return {
         "statusCode": 200,
+        "batchItemFailures": failures,
         "body": json.dumps({"message": "Incident response processing complete"}),
     }
 
@@ -284,21 +288,6 @@ def _process_record(
 
     # If the event is wrapped, unwrap it:
     detection_event = payload.get("detection_event", payload)
-
-    # Only AWS-native sources may reach the AWS response executor. Correlation
-    # alerts inherit the same restriction from their contributing primary signal.
-    primary = detection_event.get("primary_signal") or {}
-    if (
-        detection_event.get("source") in {"falco", "custom"}
-        or detection_event.get("integration_id")
-        or primary.get("source") in {"falco", "custom"}
-    ):
-        logger.warning(
-            event_name="IR_UNSUPPORTED_SOURCE",
-            message="Runtime/custom source is not eligible for AWS response",
-        )
-        return
-
     resolved_actions = detection_event.get("resolved_response_actions")
     if isinstance(resolved_actions, list) and resolved_actions:
         source_detection_id = detection_event.get("detection_id") or detection_event.get("alert_id")
@@ -308,27 +297,9 @@ def _process_record(
             action_id = action.get("action_id")
             module = action.get("module")
             resolution_error = action.get("resolution_error")
-            if resolution_error:
-                emit_metric(
-                    "ResponderTargetResolutionFailures",
-                    dimensions={"response_module": str(module or "unknown")},
-                )
-                logger.error(
-                    event_name="IR_TARGET_RESOLUTION_FAILED",
-                    event_type="ERROR",
-                    message="Response target mapping could not be resolved; action skipped",
-                    details={
-                        "action_id": action_id,
-                        "detection_id": source_detection_id,
-                        "rule_id": detection_event.get("rule_id"),
-                        "response_module": module,
-                        "error": resolution_error,
-                    },
-                )
-                continue
-
             action_event = dict(detection_event)
             action_event.pop("resolved_response_actions", None)
+            action_event["_resolution_error"] = resolution_error
             action_event["source_detection_id"] = source_detection_id
             action_event["detection_id"] = action_id
             action_event["alert_id"] = action_id
@@ -343,12 +314,52 @@ def _process_record(
             _process_record(action_record, request_id, receipt_handle, logger)
         return
 
+    outcome_logger = observe(logger, "response", detection_event, record)
+    if outcome_logger is None:
+        return
+    from ..domain.execution_policy import response_allowed
+
+    if not response_allowed(detection_event):
+        outcome_logger.info(
+            event_name="IR_POLICY_DENIED",
+            message="Detection response policy does not allow execution",
+        )
+        return
+
+    # Only AWS-native sources may reach the AWS response executor. Correlation
+    # alerts inherit the same restriction from their contributing primary signal.
+    primary = detection_event.get("primary_signal") or {}
+    if (
+        detection_event.get("source") in {"falco", "custom"}
+        or detection_event.get("integration_id")
+        or primary.get("source") in {"falco", "custom"}
+    ):
+        outcome_logger.warning(
+            event_name="IR_UNSUPPORTED_SOURCE",
+            message="Runtime/custom source is not eligible for AWS response",
+        )
+        return
+
+    if detection_event.get("_resolution_error"):
+        emit_metric(
+            "ResponderTargetResolutionFailures",
+            dimensions={
+                "response_module": str(detection_event.get("response_module") or "unknown")
+            },
+        )
+        outcome_logger.error(
+            event_name="IR_TARGET_RESOLUTION_FAILED",
+            event_type="ERROR",
+            message="Response target mapping could not be resolved; action skipped",
+        )
+        return
+
     response_module = detection_event.get("response_module")
     detection_id = detection_event.get("detection_id")
     rule_id = detection_event.get("rule_id")
 
     if not response_module:
-        logger.info(
+        outcome_logger.info(
             event_name="IR_NO_RESPONSE_MODULE",
             event_type="PROCESSING",
             message="No response_module configured for detection, skipping",
@@ -363,7 +374,7 @@ def _process_record(
     handler = RESPONSE_MODULE_HANDLERS.get(response_module)
 
     if not handler:
-        logger.info(
+        outcome_logger.info(
             event_name="IR_UNKNOWN_RESPONSE_MODULE",
             event_type="PROCESSING",
             message="Unknown response_module, skipping automated response",
@@ -383,7 +394,7 @@ def _process_record(
     # let a denied/probing API call trigger a real destructive action.
     error_code = _detection_error_code(detection_event)
     if error_code:
-        logger.info(
+        outcome_logger.info(
             event_name="IR_SKIPPED_FAILED_API_CALL",
             event_type="PROCESSING",
             message=(
@@ -405,7 +416,7 @@ def _process_record(
     try:
         role_arn = _resolve_role_arn(account_id)
     except Exception as e:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ROLE_RESOLUTION_FAILED",
             event_type="ERROR",
             message="Failed to resolve which IAM role to assume; skipping action",
@@ -421,7 +432,7 @@ def _process_record(
         return
 
     if not role_arn:
-        logger.info(
+        outcome_logger.info(
             event_name="IR_ACCOUNT_DISABLED",
             event_type="PROCESSING",
             message="No IR role available for this account (disabled, or not "
@@ -441,7 +452,7 @@ def _process_record(
     try:
         recent_count = _recent_action_count()
     except Exception as e:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_RATE_LIMIT_CHECK_FAILED",
             event_type="ERROR",
             message="Failed to check responder rate limit; skipping action",
@@ -456,7 +467,7 @@ def _process_record(
         return
 
     if recent_count >= RATE_LIMIT_MAX_ACTIONS:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_CIRCUIT_BREAKER_TRIPPED",
             event_type="PROCESSING",
             message=(
@@ -477,9 +488,14 @@ def _process_record(
         return
 
     try:
-        dredge = _get_dredge(role_arn)
+        dredge = (
+            _get_dredge(role_arn, force_dry_run=True)
+            if detection_event.get("response_mode") == "dry-run"
+            or (outcome_logger.row and outcome_logger.row["dry_run"])
+            else _get_dredge(role_arn)
+        )
     except Exception as e:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ASSUME_ROLE_FAILED",
             event_type="ERROR",
             message="Failed to assume the resolved IR role; skipping action",
@@ -495,6 +511,9 @@ def _process_record(
         )
         return
 
+    # Persist a permanent execution claim before any external action.
+    if not outcome_logger.start():
+        return
     # Execute the IR action using dredge
     try:
         # Reserve before the external action. An uncertain outcome is never
@@ -504,9 +523,13 @@ def _process_record(
         ):
             result = handler(dredge, detection_event)
     except AlreadyDelivered:
+        outcome_logger.warning(
+            event_name="IR_ACTION_ALREADY_DELIVERED",
+            message="Prior delivery exists; inspect its retained outcome",
+        )
         return
     except DeliveryBusy:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ACTION_REPLAY_BLOCKED",
             event_type="ERROR",
             message="Action is already claimed; inspect its outcome before any manual replay",
@@ -518,7 +541,7 @@ def _process_record(
         )
         return
     except Exception as e:
-        logger.error(
+        outcome_logger.error(
             event_name="IR_ACTION_EXCEPTION",
             event_type="ERROR",
             message="Exception while executing incident response action",
@@ -533,7 +556,7 @@ def _process_record(
         return
 
     # Log success / failure
-    log_fn = logger.info if result.success else logger.error
+    log_fn = outcome_logger.info if result.success else outcome_logger.error
     event_name = "IR_ACTION_SUCCESS" if result.success else "IR_ACTION_FAILED"
 
     emit_metric(
@@ -566,7 +589,7 @@ def _process_record(
             response_module=response_module,
             account_id=account_id,
             result=result,
-            logger=logger,
+            logger=outcome_logger,
         )
 
     # Dry-run mode is still fully simulated end-to-end deliberately (not
@@ -578,8 +601,8 @@ def _process_record(
     # re-derive their rollback kwargs straight from detection_event
     # instead (disable_access_key, revoke_active_sessions,
     # deauthorize_security_group_rules, disable_secrets_manager_secret),
-    # a "rollback" of a dry-run action is itself just another dry-run
-    # call through the same DREDGE_DRY_RUN gate -- consistent, harmless,
+    # a "rollback" of a dry-run action is forced to remain a dry run
+    # even if the deployment default later changes -- consistent, harmless,
     # and exactly the click-through testability dry-run mode exists for.
     if result.success and response_module in ROLLBACK_UNDO_MODULE:
         _write_ir_action_record(
@@ -590,7 +613,7 @@ def _process_record(
             result=result,
             account_id=account_id,
             role_arn=role_arn,
-            logger=logger,
+            logger=outcome_logger,
         )
 
 
@@ -861,6 +884,9 @@ def _write_ir_action_record(
             "role_arn": role_arn,
             "rollback_supported": rollback_kwargs is not None,
             "rolled_back": False,
+            "dry_run": result.details.get("dry_run") is True
+            or detection_event.get("response_mode") == "dry-run"
+            or os.getenv("DREDGE_DRY_RUN", "true").lower() == "true",
             "timestamp": datetime.now(UTC).isoformat(),
             "expires_at": ttl_expires_at(),
         }

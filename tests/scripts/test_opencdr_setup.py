@@ -90,7 +90,7 @@ def config_file(tmp_path, monkeypatch):
 
 
 class TestPromptApiCredentials:
-    def test_saves_url_and_key_to_config(self, config_file):
+    def test_saves_url_but_not_key_to_config(self, config_file):
         with (
             patch("builtins.input", return_value="https://api.example.com"),
             patch("getpass.getpass", return_value="test-key"),
@@ -98,10 +98,7 @@ class TestPromptApiCredentials:
             url, key = opencdr._prompt_api_credentials({})
         assert url == "https://api.example.com"
         assert key == "test-key"
-        assert json.loads(config_file.read_text()) == {
-            "url": "https://api.example.com",
-            "key": "test-key",
-        }
+        assert json.loads(config_file.read_text()) == {"url": "https://api.example.com"}
 
     def test_trailing_slash_stripped(self, config_file):
         with (
@@ -128,14 +125,15 @@ class TestPromptApiCredentials:
         assert exc_info.value.code == 1
         assert "key" in capsys.readouterr().out.lower()
 
-    def test_non_http_url_warns_but_still_saves(self, config_file, capsys):
+    def test_non_http_url_is_rejected(self, config_file, capsys):
         with (
             patch("builtins.input", return_value="not-a-url"),
             patch("getpass.getpass", return_value="test-key"),
         ):
-            url, key = opencdr._prompt_api_credentials({})
-        assert url == "not-a-url"
-        assert "warning" in capsys.readouterr().out.lower()
+            with pytest.raises(SystemExit) as exc_info:
+                opencdr._prompt_api_credentials({})
+        assert exc_info.value.code == 1
+        assert "invalid api url" in capsys.readouterr().out.lower()
 
 
 # ---------------------------------------------------------------------------

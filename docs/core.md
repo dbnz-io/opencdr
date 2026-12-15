@@ -13,7 +13,7 @@ The CloudFormation and Lambda resource names remain `opencdr-*` for upgrade comp
 ## Deployment topology
 
 - Deploy the complete Serverless stack once in the account's chosen home region.
-- Deploy `region-forwarding/cross-region-forwarder.yaml` in every other enabled region through `scripts/setup_region_forwarding.sh`.
+- Deploy `region-forwarding/cross-region-forwarder.yaml` in every other enabled region through `opencdr-deploy coverage regions`.
 - Regional collectors forward only within the same AWS account. They have an encrypted 14-day DLQ and explicit retry policy.
 - A future fleet control plane may install, configure, and monitor Core, but Core's detection path never depends on that control plane being available.
 
@@ -29,4 +29,6 @@ The stable integration boundary is documented in [Management contract](managemen
 - `/lists` manages reusable exact/CIDR detection lists independently from rule releases.
 - `management/schemas/alert.schema.json` describes normalized alert export.
 
-Core remains independently operable through its REST API and `scripts/opencdr.py`; a fleet manager is an optional client of this surface.
+Core remains independently operable through its REST API. `opencdr-deploy` is
+the supported CLI for that surface; the repository scripts are retained only
+for the documented compatibility period.

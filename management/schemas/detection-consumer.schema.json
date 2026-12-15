@@ -1,0 +1,1152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencdr.dev/schemas/detection-consumer/1.0.0",
+  "title": "OpenCDR principal-owned detection delivery consumer",
+  "type": "object",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/state"
+    },
+    {
+      "$ref": "#/$defs/page"
+    }
+  ],
+  "$defs": {
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "consumer_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "rev": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "acknowledged_cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "acknowledged_sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "initial_cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "checkpoint_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "initialization": {
+          "enum": [
+            "feed_start",
+            "declared_checkpoint",
+            "reviewed_recovery"
+          ]
+        },
+        "registered_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_acknowledged_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_receipt_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
+        "pending": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "receipt_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "from_cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "to_cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "to_sequence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "head_cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "has_more": {
+              "type": "boolean"
+            },
+            "offered_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "receipt_id",
+            "from_cursor",
+            "to_cursor",
+            "to_sequence",
+            "count",
+            "head_cursor",
+            "has_more",
+            "offered_at"
+          ]
+        },
+        "head_cursor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "lag_records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "history_complete": {
+          "const": false
+        },
+        "deployment": {
+          "type": "object",
+          "required": [
+            "account_id",
+            "home_region",
+            "stage"
+          ],
+          "properties": {
+            "account_id": {
+              "type": "string",
+              "pattern": "^[0-9]{12}$"
+            },
+            "home_region": {
+              "type": "string"
+            },
+            "stage": {
+              "type": "string"
+            }
+          }
+        },
+        "last_reconciliation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "request_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "backfill_job_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "plan_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "accepted_by": {
+              "type": "string"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "previous_cursor": {
+              "type": "string"
+            },
+            "previous_sequence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "to_cursor": {
+              "type": "string"
+            },
+            "to_sequence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "discarded_pending": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "accept_unrecoverable": {
+              "const": true
+            },
+            "history_complete": {
+              "const": false
+            },
+            "backfill_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "published",
+                "expired",
+                "invalid",
+                "conflict"
+              ],
+              "properties": {
+                "published": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expired": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "invalid": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "conflict": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "missing_history_count": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "request_id",
+            "request_digest",
+            "backfill_job_id",
+            "plan_digest",
+            "reason",
+            "accepted_by",
+            "at",
+            "previous_cursor",
+            "previous_sequence",
+            "to_cursor",
+            "to_sequence",
+            "discarded_pending",
+            "accept_unrecoverable",
+            "history_complete",
+            "backfill_counts",
+            "missing_history_count"
+          ]
+        },
+        "principal": {
+          "type": "string",
+          "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+        },
+        "last_handoff_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        },
+        "last_recovery": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "backfill_job_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "plan_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "target_epoch": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "target_owner": {
+              "type": "string",
+              "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+            },
+            "previous_checkpoint": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "cursor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "sequence": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "receipt_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "principal": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+                }
+              },
+              "required": [
+                "cursor",
+                "sequence",
+                "receipt_id",
+                "principal"
+              ]
+            },
+            "request_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "accept_unrecoverable": {
+              "const": true
+            },
+            "request_digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "accepted_by": {
+              "type": "string",
+              "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "history_complete": {
+              "const": false
+            },
+            "missing_history_count": {
+              "type": "null"
+            },
+            "backfill_counts": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "published": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expired": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "invalid": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "conflict": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "published",
+                "expired",
+                "invalid",
+                "conflict"
+              ]
+            },
+            "previous_checkpoint_verified": {
+              "const": false
+            },
+            "table_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "backfill_job_id",
+            "plan_digest",
+            "target_epoch",
+            "target_owner",
+            "previous_checkpoint",
+            "request_id",
+            "reason",
+            "accept_unrecoverable",
+            "request_digest",
+            "accepted_by",
+            "at",
+            "history_complete",
+            "missing_history_count",
+            "backfill_counts",
+            "previous_checkpoint_verified",
+            "table_id"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "consumer_id",
+        "rev",
+        "acknowledged_cursor",
+        "acknowledged_sequence",
+        "initial_cursor",
+        "checkpoint_sha256",
+        "initialization",
+        "registered_at",
+        "head_cursor",
+        "lag_records",
+        "history_complete"
+      ]
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "items",
+        "next_cursor",
+        "head_cursor",
+        "has_more",
+        "started_at",
+        "retention_days",
+        "deployment",
+        "consumer"
+      ],
+      "properties": {
+        "schema_version": {
+          "enum": [
+            "1.0.0",
+            "1.1.0",
+            "1.2.0"
+          ]
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "head_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "has_more": {
+          "type": "boolean"
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "retention_days": {
+          "type": "integer",
+          "minimum": 7,
+          "maximum": 30
+        },
+        "deployment": {
+          "type": "object",
+          "required": [
+            "account_id",
+            "home_region",
+            "stage"
+          ],
+          "properties": {
+            "account_id": {
+              "type": "string",
+              "pattern": "^[0-9]{12}$"
+            },
+            "home_region": {
+              "type": "string"
+            },
+            "stage": {
+              "type": "string"
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "schema_version",
+              "sequence",
+              "change_type",
+              "detection_id",
+              "revision",
+              "kind",
+              "committed_at",
+              "payload"
+            ],
+            "properties": {
+              "schema_version": {
+                "enum": [
+                  "1.0.0",
+                  "1.1.0",
+                  "1.2.0"
+                ]
+              },
+              "sequence": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "change_type": {
+                "enum": [
+                  "detection.created",
+                  "detection.backfilled",
+                  "detection.handling_updated"
+                ]
+              },
+              "detection_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kind": {
+                "enum": [
+                  "signal",
+                  "correlation"
+                ]
+              },
+              "committed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "payload": {
+                "type": "object"
+              },
+              "indexed_committed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "source_expires_at": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "backfill_job_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,80}$"
+              },
+              "original_commit_time_known": {
+                "type": "boolean"
+              },
+              "handling": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "enum": [
+                      "open",
+                      "acknowledged",
+                      "resolved",
+                      "dismissed"
+                    ]
+                  },
+                  "disposition": {
+                    "enum": [
+                      "untriaged",
+                      "true-positive",
+                      "benign-expected",
+                      "false-positive",
+                      "duplicate",
+                      "insufficient-context"
+                    ]
+                  },
+                  "assigned_to": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "external_refs": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "integration_id": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "minLength": 1
+                        },
+                        "incident_id": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "minLength": 1
+                        },
+                        "url": {
+                          "type": "string",
+                          "maxLength": 1024,
+                          "pattern": "^https://"
+                        },
+                        "status": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "minLength": 1
+                        },
+                        "provenance": {
+                          "const": "manual"
+                        },
+                        "sync_state": {
+                          "const": "unverified"
+                        },
+                        "last_synced_at": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "integration_id",
+                        "incident_id",
+                        "url",
+                        "status",
+                        "provenance",
+                        "sync_state",
+                        "last_synced_at"
+                      ]
+                    }
+                  },
+                  "schema_version": {
+                    "const": "1.0.0"
+                  },
+                  "rev": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "updated_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "updated_by": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "status",
+                  "disposition",
+                  "assigned_to",
+                  "note",
+                  "external_refs",
+                  "schema_version",
+                  "rev",
+                  "updated_at",
+                  "updated_by"
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "change_type": {
+                      "const": "detection.backfilled"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "schema_version": {
+                      "enum": [
+                        "1.1.0",
+                        "1.2.0"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "indexed_committed_at",
+                    "source_expires_at",
+                    "backfill_job_id",
+                    "original_commit_time_known"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "change_type": {
+                      "const": "detection.handling_updated"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "schema_version": {
+                      "const": "1.2.0"
+                    }
+                  },
+                  "required": [
+                    "handling",
+                    "indexed_committed_at",
+                    "source_expires_at"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "consumer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schema_version": {
+              "const": "1.0.0"
+            },
+            "consumer_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "rev": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "acknowledged_cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "acknowledged_sequence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "initial_cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "checkpoint_sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "initialization": {
+              "enum": [
+                "feed_start",
+                "declared_checkpoint",
+                "reviewed_recovery"
+              ]
+            },
+            "registered_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "last_acknowledged_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "last_receipt_id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$"
+            },
+            "pending": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "receipt_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "from_cursor": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "to_cursor": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "to_sequence": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "head_cursor": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "has_more": {
+                  "type": "boolean"
+                },
+                "offered_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "receipt_id",
+                "from_cursor",
+                "to_cursor",
+                "to_sequence",
+                "count",
+                "head_cursor",
+                "has_more",
+                "offered_at"
+              ]
+            },
+            "head_cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "lag_records": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "history_complete": {
+              "const": false
+            },
+            "deployment": {
+              "type": "object",
+              "required": [
+                "account_id",
+                "home_region",
+                "stage"
+              ],
+              "properties": {
+                "account_id": {
+                  "type": "string",
+                  "pattern": "^[0-9]{12}$"
+                },
+                "home_region": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                }
+              }
+            },
+            "last_reconciliation": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "request_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "request_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "backfill_job_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                },
+                "plan_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "accepted_by": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "previous_cursor": {
+                  "type": "string"
+                },
+                "previous_sequence": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "to_cursor": {
+                  "type": "string"
+                },
+                "to_sequence": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "discarded_pending": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "accept_unrecoverable": {
+                  "const": true
+                },
+                "history_complete": {
+                  "const": false
+                },
+                "backfill_counts": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "published",
+                    "expired",
+                    "invalid",
+                    "conflict"
+                  ],
+                  "properties": {
+                    "published": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "expired": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "invalid": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "conflict": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "missing_history_count": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "request_id",
+                "request_digest",
+                "backfill_job_id",
+                "plan_digest",
+                "reason",
+                "accepted_by",
+                "at",
+                "previous_cursor",
+                "previous_sequence",
+                "to_cursor",
+                "to_sequence",
+                "discarded_pending",
+                "accept_unrecoverable",
+                "history_complete",
+                "backfill_counts",
+                "missing_history_count"
+              ]
+            },
+            "principal": {
+              "type": "string",
+              "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+            },
+            "last_handoff_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,80}$"
+            },
+            "last_recovery": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "backfill_job_id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,80}$"
+                },
+                "plan_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "target_epoch": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "target_owner": {
+                  "type": "string",
+                  "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+                },
+                "previous_checkpoint": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "sequence": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "receipt_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[a-f0-9]{32}$"
+                    },
+                    "principal": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+                    }
+                  },
+                  "required": [
+                    "cursor",
+                    "sequence",
+                    "receipt_id",
+                    "principal"
+                  ]
+                },
+                "request_id": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "accept_unrecoverable": {
+                  "const": true
+                },
+                "request_digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "accepted_by": {
+                  "type": "string",
+                  "pattern": "^aws(?:-us-gov|-cn)?:[0-9]{12}:(?:AROA|AIDA)[A-Z0-9]{12,64}$"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "history_complete": {
+                  "const": false
+                },
+                "missing_history_count": {
+                  "type": "null"
+                },
+                "backfill_counts": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "published": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "expired": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "invalid": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "conflict": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "published",
+                    "expired",
+                    "invalid",
+                    "conflict"
+                  ]
+                },
+                "previous_checkpoint_verified": {
+                  "const": false
+                },
+                "table_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "backfill_job_id",
+                "plan_digest",
+                "target_epoch",
+                "target_owner",
+                "previous_checkpoint",
+                "request_id",
+                "reason",
+                "accept_unrecoverable",
+                "request_digest",
+                "accepted_by",
+                "at",
+                "history_complete",
+                "missing_history_count",
+                "backfill_counts",
+                "previous_checkpoint_verified",
+                "table_id"
+              ]
+            }
+          },
+          "required": [
+            "schema_version",
+            "consumer_id",
+            "rev",
+            "acknowledged_cursor",
+            "acknowledged_sequence",
+            "initial_cursor",
+            "checkpoint_sha256",
+            "initialization",
+            "registered_at",
+            "head_cursor",
+            "lag_records",
+            "history_complete"
+          ]
+        }
+      }
+    }
+  }
+}

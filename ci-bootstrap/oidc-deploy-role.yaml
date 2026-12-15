@@ -14,11 +14,9 @@ Description: >
 Parameters:
   GitHubOrg:
     Type: String
-    Default: dbnz-io
     Description: GitHub org/user that owns the repo allowed to assume this role.
   GitHubRepo:
     Type: String
-    Default: opencdr-internal
     Description: Repo name (without org) allowed to assume this role.
   GitHubBranch:
     Type: String

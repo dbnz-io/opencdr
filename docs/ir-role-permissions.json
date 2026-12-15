@@ -48,9 +48,8 @@
       "Sid": "S3AccountPublicAccessBlock",
       "Effect": "Allow",
       "Action": [
-        "s3control:PutPublicAccessBlock",
-        "s3control:GetPublicAccessBlock",
-        "s3control:DeletePublicAccessBlock"
+        "s3:PutAccountPublicAccessBlock",
+        "s3:GetAccountPublicAccessBlock"
       ],
       "Resource": "*"
     },
@@ -62,9 +61,8 @@
         "s3:PutBucketAcl",
         "s3:DeleteBucketPolicy",
         "s3:PutBucketPolicy",
-        "s3:GetPublicAccessBlock",
+        "s3:GetBucketPublicAccessBlock",
         "s3:GetBucketAcl",
-        "s3:DeletePublicAccessBlock",
         "s3:GetBucketPolicy"
       ],
       "Resource": "arn:aws:s3:::*"

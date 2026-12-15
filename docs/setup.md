@@ -13,25 +13,28 @@ Not every step applies to every deployment — single-account, single-region set
 - **CloudTrail enabled** in the target account/region — without it, `processor` never receives anything. See the root [README](../README.md#cloudtrail-must-be-enabled) for the exact commands, including the multi-account/AWS-Organizations variant.
 
 ```bash
-npm install -g serverless
-npm install    # installs the locked Serverless build toolchain
+python3 -m pip install opencdr-deploy
+opencdr-deploy installations add local-dev \
+  --repository . --stage dev --region us-east-1
+DEPLOY=(opencdr-deploy --deployment local-dev)
 ```
 
 ## 2. Deploy the stack
 
 ```bash
-serverless deploy --stage dev
+"${DEPLOY[@]}" prepare
+"${DEPLOY[@]}" deploy
 ```
 
 Optional deploy-time parameters, all can be changed on a later redeploy:
 
 ```bash
-serverless deploy --stage dev \
-  --param="alarmEmail=ops@example.com" \
-  --param="alertEmail=security@example.com" \
-  --param="monthlyBudgetUsd=50" \
-  --param="archiveEnabled=false" \
-  --param="securityProfile=hardened"
+"${DEPLOY[@]}" features set \
+  alarmEmail=ops@example.com \
+  alertEmail=security@example.com \
+  monthlyBudgetUsd=50 \
+  archiveEnabled=false \
+  securityProfile=hardened --deploy
 ```
 
 This provisions everything — all 11 Lambdas, all 11 tables, the managed S3/Glue/Firehose archival resources, all 11 SQS queues, both SNS topics, API Gateway, 21 CloudWatch alarms, the dashboard, and the cost budget. Archival and X-Ray are opt-in; `archiveEnabled=true` activates the three DynamoDB event mappings while the pipeline resources remain managed but idle by default. DynamoDB TTL remains active, so records written while archival is off expire without an OpenCDR archive and are not backfilled. `securityProfile=hardened` adds reversible protection only to resources OpenCDR owns; see [Resource security profiles](security-profiles.md). Full detail: [Architecture](architecture.md), [Deployment](deployment.md), [Data Archival](data-archival.md).
@@ -39,7 +42,7 @@ This provisions everything — all 11 Lambdas, all 11 tables, the managed S3/Glu
 ## 3. Load the bundled detection rules
 
 ```bash
-./scripts/load_rules.sh --stage dev
+"${DEPLOY[@]}" catalog load
 ```
 
 24 signal rules + 6 correlation rules (see [dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules) for the full list and schema — rule content lives in its own repo, consumed here as a git submodule; `git submodule update --init` first if you cloned without `--recurse-submodules`). See [Detection Rules](detection-rules.md) for how rules are stored and loaded here if you want to add your own before or after this step.
@@ -48,12 +51,12 @@ Reusable lists are intentionally not loaded with rule releases. Create only the 
 reference, replacing example values with your own:
 
 ```bash
-python3 scripts/opencdr.py lists create admin-users \
+"${DEPLOY[@]}" manage lists create admin-users \
   --matcher exact --value-type iam_user \
   --description "Approved administrative users" \
   --values alice-admin break-glass-admin
 
-python3 scripts/opencdr.py lists create corporate-networks \
+"${DEPLOY[@]}" manage lists create corporate-networks \
   --matcher cidr --value-type cidr \
   --values 192.0.2.0/24 2001:db8:100::/48
 ```
@@ -61,20 +64,20 @@ python3 scripts/opencdr.py lists create corporate-networks \
 The rules repository's [`lists/`](https://github.com/dbnz-io/opencdr-detection-rules/tree/main/lists)
 folder contains examples for both matchers and every supported value type.
 
-**⚠️ Automated response can take real, destructive action.** Rules load with `response_module` and `response_actions` stripped by default, and CI deploys `DREDGE_DRY_RUN=true` unless a manual workflow explicitly disables it. Pass `--with-response-modules` and choose live execution only once you've reviewed [Response modules](incident-response.md#response-modules) and actually want them armed.
+**⚠️ Automated response can take real, destructive action.** Rules load with `response_module` and `response_actions` stripped by default. Verify `DREDGE_DRY_RUN=true` before testing. Pass `--with-response-modules` and choose live execution only once you've reviewed [Response modules](incident-response.md#response-modules) and actually want them armed.
 
 ## 4. Configure at least one notification channel
 
 Without this, detections happen but nothing tells you. Fastest path — the interactive wizard does steps 3 and 4 together:
 
 ```bash
-python3 scripts/opencdr.py setup
+"${DEPLOY[@]}" manage setup
 ```
 
 Or configure channels individually:
 
 ```bash
-python3 scripts/opencdr.py settings set --slack-webhook https://hooks.slack.com/services/...
+"${DEPLOY[@]}" manage settings set --slack-webhook https://hooks.slack.com/services/...
 ```
 
 Full channel-by-channel detail (Discord, email, Security Hub, Jira, custom webhook): [Notifications](notifications.md).
@@ -97,7 +100,7 @@ Two manual AWS-console steps, neither automatable via CloudFormation:
 2. Activate the `Project`/`Stage` tags as cost allocation tags (Billing console → Cost allocation tags) — takes up to 24h to start appearing.
 
 ```bash
-./scripts/cost_report.sh --stage dev
+"${DEPLOY[@]}" cost
 ```
 
 Full detail: [Cost tracking](observability.md#cost-tracking).
@@ -107,7 +110,7 @@ Full detail: [Cost tracking](observability.md#cost-tracking).
 Skip this for a genuinely single-region account. Otherwise, a fresh deploy is silently blind outside its deployment region:
 
 ```bash
-./scripts/setup_region_forwarding.sh --stage dev --region eu-west-1
+"${DEPLOY[@]}" coverage regions --region eu-west-1
 ```
 
 Repeat per region, or pass a comma-separated list. Full detail, including exactly which signal rules are affected and why: [Cross-Region Event Forwarding](region-forwarding.md).
@@ -146,12 +149,12 @@ aws cloudformation deploy \
     GitHubBranch=main
 ```
 
-Then set the resulting role ARN as the `OPENCDR_CI_DEPLOY_ROLE_ARN` repo variable and every push to `main` deploys, verifies, and (once a version is ready) tags a release automatically. Full detail, including the `CreateOidcProvider` flag and what to do if your account already has a GitHub OIDC provider: [`ci-bootstrap/README.md`](../ci-bootstrap/README.md), [Deployment](deployment.md#cicd-github-actions-oidc).
+Public CI validates changes without deploying to AWS. To deploy from your own workflow, configure it to assume the role for your repository and branch. Full detail, including the `CreateOidcProvider` flag and what to do if your account already has a GitHub OIDC provider: [`ci-bootstrap/README.md`](../ci-bootstrap/README.md), [Deployment](deployment.md#cicd-github-actions-oidc).
 
 ## 11. Verify it actually works end to end
 
 ```bash
-./scripts/test_deployed.sh --stage dev
+"${DEPLOY[@]}" test deployed
 ```
 
 Fires sample events at the deployed stack and confirms signals are produced. Also worth a manual look: the `DashboardUrl` output from step 2's deploy (Lambda health, queue depth, custom metrics), and confirming a real notification arrives in whichever channel you configured in step 4.

@@ -21,7 +21,7 @@ def _config():
 def test_lambda_packages_use_a_fail_closed_source_allowlist():
     patterns = _config()["package"]["patterns"]
 
-    assert patterns == ["!**", "src/**"]
+    assert patterns == ["!**", "src/**", "!src/**/__pycache__/**", "!src/**/*.pyc"]
 
 
 def test_legacy_python_requirements_plugin_is_not_loaded_twice():

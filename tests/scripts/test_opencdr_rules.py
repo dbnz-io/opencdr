@@ -43,6 +43,10 @@ def _run_rules_load(args, *, api_response=(200, {"ok": True})):
     put_calls = []
 
     def fake_request(method, path, url, key, **kwargs):
+        if path == "/rules/validate":
+            return 200, {"valid": True}
+        if method == "GET":
+            return 200, {"rev": 2}
         put_calls.append((method, path, kwargs.get("json")))
         return api_response
 
@@ -61,6 +65,25 @@ def _run_rules_load(args, *, api_response=(200, {"ok": True})):
 
 
 class TestRulesLoad:
+    def test_native_roots_exclude_pack_manifests_fixtures_and_schemas(self, rules_dir):
+        for path in (
+            "cloudtrail",
+            "lists",
+            "packs/aws-context-v1/cloudtrail",
+            "fixtures",
+            "schemas",
+        ):
+            (rules_dir / path).mkdir(parents=True, exist_ok=True)
+        for path in ("fixtures", "schemas", "packs/aws-context-v1/cloudtrail"):
+            (rules_dir / path / "ignore.json").write_text("not a default catalog document")
+        (rules_dir / "manifest.json").write_text("{}")
+        _write_rule(
+            rules_dir / "cloudtrail", "kept.json", {"rule_id": "kept", "rule_kind": "signal"}
+        )
+        calls = _run_rules_load(_make_load_args())
+        assert len(calls) == 1
+        assert calls[0][2]["source_path"] == "cloudtrail/kept.json"
+
     def test_empty_directory_prints_warning_no_api_calls(self, rules_dir, capsys):
         calls = _run_rules_load(_make_load_args())
         assert calls == []
@@ -84,14 +107,17 @@ class TestRulesLoad:
         method, path, payload = calls[0]
         assert method == "PUT"
         assert path == "/rules/024_guardduty?rule_kind=signal"
-        assert payload == {"rule_id": "024_guardduty", "rule_kind": "signal"}
+        assert payload["rule_id"] == "024_guardduty"
+        assert payload["expected_rev"] == 2
+        assert payload["response_module"] == ""
+        assert payload["response_actions"] == []
 
     def test_invalid_json_counts_as_failed_and_exits_1(self, rules_dir, capsys):
         (rules_dir / "broken.json").write_text("not valid json {{{")
         with pytest.raises(SystemExit) as exc_info:
             _run_rules_load(_make_load_args())
         assert exc_info.value.code == 1
-        assert "invalid JSON" in capsys.readouterr().out
+        assert "Invalid rule file" in capsys.readouterr().out
 
     def test_missing_rule_id_counts_as_failed(self, rules_dir):
         _write_rule(rules_dir, "bad.json", {"rule_kind": "signal"})
@@ -135,7 +161,7 @@ class TestRulesLoad:
         with pytest.raises(SystemExit):
             _run_rules_load(_make_load_args())
         out = capsys.readouterr().out
-        assert "Loaded  : 1" in out
+        assert "Loaded  : 0" in out
         assert "Skipped : 1" in out
         assert "Failed  : 1" in out
 
