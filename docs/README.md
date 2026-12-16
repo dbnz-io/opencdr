@@ -19,7 +19,7 @@ This is the deep-reference documentation set. For a fast-start overview and copy
 - [Data Archival](data-archival.md) — why signals/alerts/logs TTL out of DynamoDB, where they go first (S3, Parquet), and how to query the archive
 - [Deployment](deployment.md) — standing up a new deployment, CI/CD, what's automatic vs. manual
 - [Operator CLI migration](operator-cli-migration.md) — supported deployer commands and the Core-script compatibility period
-- [`opencdr-deploy`](https://github.com/dbnz-io/opencdr-deploy) — separately released manager for named installations, immutable artifacts, feature updates, and operational scripts
+- [`opencdr-deploy`](https://github.com/opencdr-io/ocdr) — separately released manager for named installations, immutable artifacts, feature updates, and operational scripts
 - [Security shared-responsibility model](shared-responsibility.md) — what OpenCDR secures, what the customer chooses, and the cost/tradeoff boundary
 - [Production deployment decisions](production-deployment.md) — implementation guidance for customer-owned authentication, network, recovery, and promotion controls
 - [Resource security profiles](security-profiles.md) — reversible `standard` and `hardened` protection for resources OpenCDR owns
@@ -42,14 +42,14 @@ This is the deep-reference documentation set. For a fast-start overview and copy
 | What does OpenCDR actually do, end to end? | [Architecture](architecture.md) |
 | I'm setting this up for the first time — what's the full checklist? | [Complete Setup Guide](setup.md) |
 | How do I deploy this into a new AWS account? | [Deployment](deployment.md) |
-| How do I manage several installations from one computer? | [`opencdr-deploy`](https://github.com/dbnz-io/opencdr-deploy) |
+| How do I manage several installations from one computer? | [`opencdr-deploy`](https://github.com/opencdr-io/ocdr) |
 | Is OpenCDR production-ready, and which security controls belong to the customer? | [Security shared-responsibility model](shared-responsibility.md) |
 | How should a customer implement optional production controls? | [Production deployment decisions](production-deployment.md) |
 | What does `securityProfile=hardened` protect, and how do I change it? | [Resource security profiles](security-profiles.md) |
 | What do I get automatically vs. what needs manual setup? | [Deployment](deployment.md#whats-automatic-vs-what-needs-a-one-time-step) |
 | How do I write / test / load a detection rule? | [Detection Rules](detection-rules.md) |
 | What's the difference between a signal, a correlation, and an alert? | [Glossary](glossary.md#signal-vs-alert-vs-correlation) |
-| What fields can a rule's `conditions` check? | [dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules#signal-rules) |
+| What fields can a rule's `conditions` check? | [opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules#signal-rules) |
 | How does OpenCDR notify me of an alert? | [Notifications](notifications.md) |
 | How do delivery retries work, and how do I recover interrupted work? | [Delivery reliability](delivery-reliability.md) |
 | How do I route different severities to different channels? | [Notifications](notifications.md#per-severity-routing) |
@@ -96,4 +96,4 @@ This is the deep-reference documentation set. For a fast-start overview and copy
 P2 candidate: [case connector reports, active lookup and retained response outcomes](case-connectors-and-outcomes.md)
 includes deployment boundaries, manual negative tests and cost measurement points.
 
-- [Reviewed detection activation](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/detection-activation.md): runtime-bound read gating, deployment interlock, operator review and acceptance measurements (matching Deploy repository).
+- [Reviewed detection activation](https://github.com/opencdr-io/ocdr/blob/main/docs/detection-activation.md): runtime-bound read gating, deployment interlock, operator review and acceptance measurements (matching Deploy repository).

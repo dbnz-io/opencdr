@@ -221,7 +221,7 @@ def test_verified_import_fetches_pinned_bytes_and_retry_does_not_refetch(library
     monkeypatch.setattr(mod, "fetch_git", fetch)
     origin = {
         "kind": "git-import",
-        "repository": "https://github.com/dbnz-io/opencdr-detection-rules",
+        "repository": "https://github.com/opencdr-io/opencdr-detection-rules",
         "commit": "a" * 40,
         "path": "rules/rule.json",
         "upstream_sha256": "b" * 64,
@@ -312,14 +312,14 @@ def test_git_fetch_checks_raw_bytes_and_disallows_arbitrary_hosts(library, monke
     monkeypatch.setattr(mod, "build_opener", lambda *args: Opener())
     origin = {
         "kind": "git-import",
-        "repository": "https://github.com/dbnz-io/opencdr-detection-rules",
+        "repository": "https://github.com/opencdr-io/opencdr-detection-rules",
         "commit": "a" * 40,
         "path": "rules/rule.json",
         "upstream_sha256": hashlib.sha256(raw).hexdigest(),
     }
     assert mod.fetch_git(origin) == signal_rule()
     assert calls[0][0].startswith(
-        "https://raw.githubusercontent.com/dbnz-io/opencdr-detection-rules/" + "a" * 40 + "/"
+        "https://raw.githubusercontent.com/opencdr-io/opencdr-detection-rules/" + "a" * 40 + "/"
     )
     with failure(library, "upstream_digest_mismatch"):
         mod.fetch_git({**origin, "upstream_sha256": "0" * 64})

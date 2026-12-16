@@ -1,7 +1,7 @@
 # Operational cases: owner deployment and acceptance guide
 
 P2 and subsequent native P7 recovery passed isolated engine acceptance. Use the
-[dated handoff](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/operator-walkthrough.md) with pinned candidate
+[dated handoff](https://github.com/opencdr-io/ocdr/blob/main/docs/operator-walkthrough.md) with pinned candidate
 artifacts and IAM. Public release, complete assessment and independent owner
 acceptance remain separate. Application/SaaS migration is deferred to P10.
 
@@ -94,7 +94,7 @@ restore remain release/retention work. Do not expire these resources independent
 
 ## Deployment preparation
 
-Follow the pinned [engine operator walkthrough](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/operator-walkthrough.md)
+Follow the pinned [engine operator walkthrough](https://github.com/opencdr-io/ocdr/blob/main/docs/operator-walkthrough.md)
 and dated handoff; no source compilation or web deployment is required. Verify the
 actual account/region/stage, case capability, retained CaseTable/CaseBucket and IAM
 observer/triage/administrator endpoints. Fleet case grants are distinct from the

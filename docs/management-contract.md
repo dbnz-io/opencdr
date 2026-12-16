@@ -109,7 +109,7 @@ before reading configuration. Set `managementMonthlyRequestQuota` explicitly
 through the AWS deployment workflow, based on measured polling requests plus
 operator headroom. The manager reports quota warnings; it does not change this
 AWS setting through an agent API call. See the separately deployed
-[Fleet Manager](https://github.com/dbnz-io/opencdr-fleet-manager) for registration,
+[Fleet Manager](https://github.com/opencdr-io/opencdr-fleet-manager) for registration,
 snapshot coverage and polling behavior.
 
 ## Configuration bundles

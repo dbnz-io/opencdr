@@ -1,7 +1,7 @@
 # Independent engine deployment testing
 
-Use the [Deploy operator walkthrough](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/operator-walkthrough.md)
-and its [fresh-client prerequisites](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/fresh-client-installation.md).
+Use the [Deploy operator walkthrough](https://github.com/opencdr-io/ocdr/blob/main/docs/operator-walkthrough.md)
+and its [fresh-client prerequisites](https://github.com/opencdr-io/ocdr/blob/main/docs/fresh-client-installation.md).
 Choose a versioned compatible release bundle and use its exact artifacts, lockfiles
 and scenario checklist. Do not depend on a sibling source checkout or a maintainer's
 local evidence directory. API keys are an explicit legacy-migration path only.
@@ -29,8 +29,8 @@ capacity claim. Other security, data-integrity and recovery requirements remain.
 | Portable MCP | Same artifacts/records and restrictions as Deploy; local client separated from hosted MCP/app integrations. |
 
 Use the release bundle's acceptance, operations and scenario catalog together with
-[the KPI dictionary](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/engine-kpis.md)
-and [blank owner worksheet](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/engine-acceptance-worksheet.json).
+[the KPI dictionary](https://github.com/opencdr-io/ocdr/blob/main/docs/engine-kpis.md)
+and [blank owner worksheet](https://github.com/opencdr-io/ocdr/blob/main/docs/engine-acceptance-worksheet.json).
 Record exact document commit/version with the run; a moving main-branch link is a
 navigation aid, not a substitute for the pinned release instructions.
 

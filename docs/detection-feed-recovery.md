@@ -11,7 +11,7 @@ release. They do **not** initiate an AWS PITR restore, attach restored Core tabl
 to CloudFormation, restore S3 objects or verify a complete backup. Those remain
 implementation/release work. Deploy now implements a runtime-bound read activation
 gate, with local tests; its live upgrade acceptance is still outstanding. Follow
-the [activation manual](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/detection-activation.md) in a
+the [activation manual](https://github.com/opencdr-io/ocdr/blob/main/docs/detection-activation.md) in a
 workspace checkout, or that document in the matching Deploy release.
 Use this procedure only after the intended source/feed/evidence resources are
 available under a reviewed deployment binding. A missing feed head over existing

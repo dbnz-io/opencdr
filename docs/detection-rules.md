@@ -2,7 +2,7 @@
 
 *How OpenCDR stores, loads, and manages detection rules. For the rule schema itself, the full
 catalog of what ships, and how to author or contribute a new rule, see*
-[dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules) *— rule
+[opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules) *— rule
 content lives there, MIT-licensed, and this repo consumes it as a git submodule at
 `support_files/detection_rules` (see [Authoring, testing, and loading](#authoring-testing-and-loading)
 below for how the two repos relate day to day).*
@@ -71,12 +71,12 @@ identity. A new list version can produce a distinct evaluation.
 ## Authoring, testing, and loading
 
 `support_files/detection_rules` is a git submodule pointing at
-[dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules), pinned to a
+[opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules), pinned to a
 specific commit — not an ordinary tracked directory. A fresh clone of this repo needs one extra
 step to actually populate it:
 
 ```bash
-git clone --recurse-submodules https://github.com/dbnz-io/opencdr.git
+git clone --recurse-submodules https://github.com/opencdr-io/opencdr.git
 # or, if already cloned without that flag:
 git submodule update --init
 ```
@@ -109,7 +109,7 @@ git add support_files/detection_rules
 git commit -m "chore: bump detection rules submodule"
 ```
 
-Sample events for 23 of the 24 signal rules live in `support_files/test_events/` — one JSON fixture per rule, in the exact normalized-event shape `processor` expects (`028_guardduty_catchall` has no dedicated fixture by design — its whole purpose is to catch findings the curated fixtures don't cover). These fixtures stay in *this* repo (they exercise this repo's parser, not the rules repo), so contributing a new rule that needs one is a two-repo change: the rule itself as a PR to opencdr-detection-rules, plus a companion PR here adding the fixture and bumping the submodule pin — see that repo's [Contributing](https://github.com/dbnz-io/opencdr-detection-rules#contributing) section for the exact flow.
+Sample events for 23 of the 24 signal rules live in `support_files/test_events/` — one JSON fixture per rule, in the exact normalized-event shape `processor` expects (`028_guardduty_catchall` has no dedicated fixture by design — its whole purpose is to catch findings the curated fixtures don't cover). These fixtures stay in *this* repo (they exercise this repo's parser, not the rules repo), so contributing a new rule that needs one is a two-repo change: the rule itself as a PR to opencdr-detection-rules, plus a companion PR here adding the fixture and bumping the submodule pin — see that repo's [Contributing](https://github.com/opencdr-io/opencdr-detection-rules#contributing) section for the exact flow.
 
 `opencdr-deploy catalog load` is a seeding workflow meant for initial bootstrap only. It stamps `source_type=catalog-seed` and refuses to overwrite a rule owned by Git, the control plane, or a customer fork. The break-glass `--force-managed-overwrite` flag makes an exceptional overwrite explicit. Managed environments should import a bundle conforming to `management/schemas/rule-bundle.schema.json` into the control plane and promote an immutable release manifest.
 
@@ -129,7 +129,7 @@ For lifecycle automation, prefer the management endpoints: read the contract fro
 
 ## Related pages
 
-- [dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules) — rule schema, full catalog, and contribution flow
+- [opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules) — rule schema, full catalog, and contribution flow
 - [Architecture](architecture.md) — where rules sit in the overall data flow
 - [Incident Response](incident-response.md) — what happens when a rule's response actions fire
 - [API Reference](api-reference.md) — the `/rules` endpoints

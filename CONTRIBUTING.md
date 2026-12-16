@@ -38,11 +38,11 @@ Open a GitHub issue with:
 
 ### Detection Rules
 New rules are the highest-value contribution, and rule content lives in its own repo —
-[dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules), MIT-licensed
+[opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules), MIT-licensed
 — consumed here as a git submodule at `support_files/detection_rules`. Adding a rule is a two-repo
 change:
 
-1. Open a PR to [dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules)
+1. Open a PR to [opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules)
    adding the rule JSON to `<source>/` (e.g. `cloudtrail/`, `guardduty/` — one folder per event
    source; add a new source folder the same way if the rule doesn't fit an existing one) following
    the naming convention `NNN_rule_name.json`. See that repo's README for the rule schema and
@@ -53,7 +53,7 @@ change:
 3. Verify locally: `python3 scripts/test_rules_local.py --event NNN`
 4. Describe the attack pattern the rule covers in the PR description.
 
-For rule schema reference see [dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules), and [Detection Rules](docs/detection-rules.md) for how rules are stored and loaded here.
+For rule schema reference see [opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules), and [Detection Rules](docs/detection-rules.md) for how rules are stored and loaded here.
 
 ### Code Changes
 - Keep PRs focused — one logical change per PR

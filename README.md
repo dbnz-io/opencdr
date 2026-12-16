@@ -1,11 +1,11 @@
 # OpenCDR Core
 
-[![CI](https://github.com/dbnz-io/opencdr/actions/workflows/ci.yml/badge.svg)](https://github.com/dbnz-io/opencdr/actions/workflows/ci.yml)
+[![CI](https://github.com/opencdr-io/opencdr/actions/workflows/ci.yml/badge.svg)](https://github.com/opencdr-io/opencdr/actions/workflows/ci.yml)
 ![Coverage](coverage-badge.svg)
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](https://opensource.org/licenses/MPL-2.0)
-[![Release](https://img.shields.io/github/v/release/dbnz-io/opencdr)](https://github.com/dbnz-io/opencdr/releases)
+[![Release](https://img.shields.io/github/v/release/opencdr-io/opencdr)](https://github.com/opencdr-io/opencdr/releases)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
-[![CodeQL](https://github.com/dbnz-io/opencdr/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/dbnz-io/opencdr/security/code-scanning)
+[![CodeQL](https://github.com/opencdr-io/opencdr/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/opencdr-io/opencdr/security/code-scanning)
 
 OpenCDR Core is an open-source, account-local Cloud Detection & Response data plane for AWS. One deployment protects one AWS account: it ingests CloudTrail and GuardDuty events, evaluates configurable rules, correlates activity, and delivers alerts with optional automated incident response. A home-region deployment plus lightweight regional collectors provides multi-region coverage without making detection depend on an organization-level service.
 
@@ -99,11 +99,11 @@ DEPLOY=(opencdr-deploy --deployment local-dev)
 ```
 
 If this computer manages more than one OpenCDR installation, use the named
-[`opencdr-deploy`](https://github.com/dbnz-io/opencdr-deploy) package to isolate
+[`opencdr-deploy`](https://github.com/opencdr-io/ocdr) package to isolate
 the checkout, stage, region, AWS profile, and feature configuration for each
 deployment.
 
-Rule content lives in its own repo, [dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules) (MIT-licensed), pulled in here as a git submodule at `support_files/detection_rules`. If you cloned this repo without `--recurse-submodules`, run `git submodule update --init` first — otherwise step 3 below silently loads zero rules.
+Rule content lives in its own repo, [opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules) (MIT-licensed), pulled in here as a git submodule at `support_files/detection_rules`. If you cloned this repo without `--recurse-submodules`, run `git submodule update --init` first — otherwise step 3 below silently loads zero rules.
 
 Reusable detection lists are independent, versioned resources managed through `/lists`; the
 rules repository includes opt-in examples under `lists/`, but rule loading does not install them.
@@ -151,7 +151,7 @@ the interactive setup wizard used above.
 Direct execution of scripts in this repository is deprecated but retained for
 a compatibility period. See [Operator CLI migration](docs/operator-cli-migration.md).
 
-The optional [`opencdr-mcp`](https://github.com/dbnz-io/opencdr-mcp) package exposes that same management surface as MCP tools, for driving OpenCDR from an MCP-aware client (Claude Code, etc.) instead of the command line. It is released independently and does not require this repository to be cloned. Full CLI command reference and MCP setup: [`docs/api-reference.md`](docs/api-reference.md#mcp-server-default-management-plane).
+The optional [`opencdr-mcp`](https://github.com/opencdr-io/opencdr-mcp) package exposes that same management surface as MCP tools, for driving OpenCDR from an MCP-aware client (Claude Code, etc.) instead of the command line. It is released independently and does not require this repository to be cloned. Full CLI command reference and MCP setup: [`docs/api-reference.md`](docs/api-reference.md#mcp-server-default-management-plane).
 
 ---
 
