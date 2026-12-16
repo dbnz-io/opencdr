@@ -48,7 +48,7 @@ A key presenting a scope it doesn't have gets a `403` with `{"message": "API key
 
 ### MCP server (default management plane)
 
-The independently released [`opencdr-mcp`](https://github.com/dbnz-io/opencdr-mcp) package exposes the full platform surface as MCP tools — rules (detection + correlation), lists, signals/logs (read), settings, and IR-role assignments — for driving OpenCDR from an MCP-aware client instead of `opencdr-deploy manage`. It connects only through this documented API and does not require an OpenCDR Core checkout:
+The independently released [`opencdr-mcp`](https://github.com/opencdr-io/opencdr-mcp) package exposes the full platform surface as MCP tools — rules (detection + correlation), lists, signals/logs (read), settings, and IR-role assignments — for driving OpenCDR from an MCP-aware client instead of `opencdr-deploy manage`. It connects only through this documented API and does not require an OpenCDR Core checkout:
 
 | Group | Tools |
 |---|---|

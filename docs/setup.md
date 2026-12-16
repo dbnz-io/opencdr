@@ -45,7 +45,7 @@ This provisions everything — all 11 Lambdas, all 11 tables, the managed S3/Glu
 "${DEPLOY[@]}" catalog load
 ```
 
-24 signal rules + 6 correlation rules (see [dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules) for the full list and schema — rule content lives in its own repo, consumed here as a git submodule; `git submodule update --init` first if you cloned without `--recurse-submodules`). See [Detection Rules](detection-rules.md) for how rules are stored and loaded here if you want to add your own before or after this step.
+24 signal rules + 6 correlation rules (see [opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules) for the full list and schema — rule content lives in its own repo, consumed here as a git submodule; `git submodule update --init` first if you cloned without `--recurse-submodules`). See [Detection Rules](detection-rules.md) for how rules are stored and loaded here if you want to add your own before or after this step.
 
 Reusable lists are intentionally not loaded with rule releases. Create only the lists your rules
 reference, replacing example values with your own:
@@ -61,7 +61,7 @@ reference, replacing example values with your own:
   --values 192.0.2.0/24 2001:db8:100::/48
 ```
 
-The rules repository's [`lists/`](https://github.com/dbnz-io/opencdr-detection-rules/tree/main/lists)
+The rules repository's [`lists/`](https://github.com/opencdr-io/opencdr-detection-rules/tree/main/lists)
 folder contains examples for both matchers and every supported value type.
 
 **⚠️ Automated response can take real, destructive action.** Rules load with `response_module` and `response_actions` stripped by default. Verify `DREDGE_DRY_RUN=true` before testing. Pass `--with-response-modules` and choose live execution only once you've reviewed [Response modules](incident-response.md#response-modules) and actually want them armed.
@@ -176,7 +176,7 @@ risk decisions, not unresolved OpenCDR defects.
 
 ## What this guide doesn't cover
 
-- **Writing your own detection rules** beyond the bundled 24 — see [dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules) for the schema.
+- **Writing your own detection rules** beyond the bundled 24 — see [opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules) for the schema.
 
 ## Related pages
 

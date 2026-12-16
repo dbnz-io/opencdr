@@ -19,8 +19,8 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/dbnz-io/opencdr"
-Issues = "https://github.com/dbnz-io/opencdr/issues"
+Repository = "https://github.com/opencdr-io/opencdr"
+Issues = "https://github.com/opencdr-io/opencdr/issues"
 
 [tool.setuptools.packages.find]
 where = ["."]

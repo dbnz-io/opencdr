@@ -117,7 +117,7 @@ When a severity has no route, Core considers each enabled channel and applies th
 
 ## GuardDuty notifications
 
-GuardDuty findings are matched and written to the alerts table like any other detection (see [GuardDuty rules](https://github.com/dbnz-io/opencdr-detection-rules#guardduty-rules)), but **default to sending no notification at all**, independent of `routing` — `routing` only picks *which channel* an already-eligible item goes to; `guardduty_notify` decides whether a GuardDuty item is eligible to send in the first place. This is deliberate: GuardDuty's own finding volume (especially at Low/Medium severity) would otherwise flood every configured channel with findings nobody curated.
+GuardDuty findings are matched and written to the alerts table like any other detection (see [GuardDuty rules](https://github.com/opencdr-io/opencdr-detection-rules#guardduty-rules)), but **default to sending no notification at all**, independent of `routing` — `routing` only picks *which channel* an already-eligible item goes to; `guardduty_notify` decides whether a GuardDuty item is eligible to send in the first place. This is deliberate: GuardDuty's own finding volume (especially at Low/Medium severity) would otherwise flood every configured channel with findings nobody curated.
 
 ```json
 "guardduty_notify": {
@@ -128,7 +128,7 @@ GuardDuty findings are matched and written to the alerts table like any other de
 }
 ```
 
-Lookup precedence, most specific wins: `by_severity_and_service["{SEVERITY}:{gd_resource_type}"]` → `by_service[gd_resource_type]` → `by_severity[severity]` → `default`. `gd_resource_type` is the value normalized by the parser (e.g. `IAMUser`, `EC2`, `S3`) — see the [normalized fields table](https://github.com/dbnz-io/opencdr-detection-rules#signal-rules).
+Lookup precedence, most specific wins: `by_severity_and_service["{SEVERITY}:{gd_resource_type}"]` → `by_service[gd_resource_type]` → `by_severity[severity]` → `default`. `gd_resource_type` is the value normalized by the parser (e.g. `IAMUser`, `EC2`, `S3`) — see the [normalized fields table](https://github.com/opencdr-io/opencdr-detection-rules#signal-rules).
 
 Configure this policy through an owner-reviewed change to the global settings.
 When GuardDuty settings are absent, even critical GuardDuty signals stay

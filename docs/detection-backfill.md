@@ -169,7 +169,7 @@ GET `/detections/consumers/{id}/reconciliations` provides bounded audit pages
 revision. An already superseded request ID cannot be reapplied. Other principals
 cannot take over this namespace. A replaced role/feed incarnation is rejected;
 this flow does not repair missing consumers or restore tables/buckets. Deploy's
-[retained-storage reattachment procedure](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/fleet-storage-recovery.md)
+[retained-storage reattachment procedure](https://github.com/opencdr-io/ocdr/blob/main/docs/fleet-storage-recovery.md)
 is a separate local implementation: it imports the original Fleet tables and
 evidence bucket with polling paused. [Reviewed principal handoff](detection-handoffs.md)
 can then move an existing consumer within the same feed incarnation. Neither

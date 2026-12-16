@@ -11,13 +11,13 @@
 - `jq` (used by the rule-loading and integration-test scripts)
 - **CloudTrail enabled** in the target account/region. OpenCDR receives events via EventBridge, and CloudTrail management events are only delivered to EventBridge once a trail is active — without one, `processor` never receives anything and no signals are ever generated. See the root [README](../README.md#cloudtrail-must-be-enabled) for the exact `aws cloudtrail create-trail` commands, including the multi-account/AWS-Organizations variant.
 - **A Serverless Framework license key.** v4 requires CLI authentication for every invocation, including a local `serverless deploy` — free under $2M annual revenue, but still needs a one-time account/license key from [serverless.com](https://www.serverless.com/). For CI, set it as the `SERVERLESS_LICENSE_KEY` repo secret (see [CI/CD](#cicd-github-actions-oidc) below); locally, `export SERVERLESS_LICENSE_KEY=<key>` or `serverless login`.
-- **Rule content**, if you'll be running `load_rules.sh`: `support_files/detection_rules` is a git submodule ([dbnz-io/opencdr-detection-rules](https://github.com/dbnz-io/opencdr-detection-rules)) — clone with `--recurse-submodules`, or run `git submodule update --init` after the fact.
+- **Rule content**, if you'll be running `load_rules.sh`: `support_files/detection_rules` is a git submodule ([opencdr-io/opencdr-detection-rules](https://github.com/opencdr-io/opencdr-detection-rules)) — clone with `--recurse-submodules`, or run `git submodule update --init` after the fact.
 
 ## Manual deploy
 
 For operators managing multiple stages, AWS accounts, or OpenCDR checkouts from
 the same computer, install the separately released
-[`opencdr-deploy`](https://github.com/dbnz-io/opencdr-deploy) package. The
+[`opencdr-deploy`](https://github.com/opencdr-io/ocdr) package. The
 commands below remain the underlying direct Serverless workflow.
 
 ```bash
@@ -47,7 +47,7 @@ serverless deploy --stage dev \
 
 `alarmEmail` subscribes that address to infrastructure alarms (Lambda errors, DLQ depth) via the `AlarmsSnsTopic`. `alertEmail` subscribes to security detection alerts via the separate `AlertsSnsTopic`. Both default to unset. `xrayEnabled` and `archiveEnabled` default to `false` and are explicit opt-ins. Enabling archival activates the three DynamoDB-to-archiver event mappings; the managed archive resources remain idle while it is off. **DynamoDB TTL remains enabled and data from the disabled interval is not backfilled.** `securityProfile` defaults to `standard`; `hardened` adds reversible deletion protection, retain policies, and scoped DLQ use to OpenCDR-owned resources without changing API exposure or configuring customer account services. See [Observability](observability.md), [Data Archival](data-archival.md), and [Resource security profiles](security-profiles.md).
 
-For an optional security-account [Fleet Manager](https://github.com/dbnz-io/opencdr-fleet-manager)
+For an optional security-account [Fleet Manager](https://github.com/opencdr-io/opencdr-fleet-manager)
 polling once per minute, increase `managementMonthlyRequestQuota` explicitly as
 part of the agent deployment. The default remains 10,000 requests/month, which is
 insufficient for that cadence. A deployment parameter such as

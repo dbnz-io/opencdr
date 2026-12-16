@@ -9,7 +9,7 @@ flow is still pending. The SaaS keeps its existing SOC workflow authority until
 that ownership is explicitly reviewed.
 
 This records the agent/client boundary and the fleet architecture direction.
-The standalone [opencdr-fleet-manager](https://github.com/dbnz-io/opencdr-fleet-manager)
+The standalone [opencdr-fleet-manager](https://github.com/opencdr-io/opencdr-fleet-manager)
 implementation is maintained in its own repository and deploys with Serverless
 into the organization's security account. Core agents remain independently
 deployable. Its first version polls status and configuration every minute, caches

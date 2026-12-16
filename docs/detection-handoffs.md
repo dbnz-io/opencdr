@@ -53,7 +53,7 @@ versions. The connections must identify the intended accounts/regions/stages.
 Keep the plan/context files in a restricted operator directory; they contain
 principal IDs and receipt metadata. No AWS credentials belong in those files.
 
-1. Finish [retained storage reattachment](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/fleet-storage-recovery.md)
+1. Finish [retained storage reattachment](https://github.com/opencdr-io/ocdr/blob/main/docs/fleet-storage-recovery.md)
    if applicable. Confirm table UUIDs, evidence hashes and durable checkpoints
    against the outage inventory. Keep detection polling paused, leave the agent
    registration enabled with IAM authentication, and wait for existing worker

@@ -29,7 +29,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      # support_files/detection_rules is a submodule (dbnz-io/opencdr-detection-
+      # support_files/detection_rules is a submodule (opencdr-io/opencdr-detection-
       # rules, public) -- without submodules: true this checks out empty and
       # the step below would silently validate zero rules.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -151,15 +151,31 @@ jobs:
       - name: Check out pinned opencdr-fleet-manager integration sources
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: dbnz-io/opencdr-fleet-manager
+          repository: opencdr-io/opencdr-fleet-manager
           ref: d76013b463357f8402947e514c4c4e7bbccf00a1
           path: opencdr-fleet-manager
           persist-credentials: false
 
-      - name: Check out pinned opencdr-deploy integration sources
+      # Keep the integration commit fixed across the opencdr-deploy → ocdr rename.
+      - name: Resolve the ocdr repository by its GitHub ID
+        id: ocdr_source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repository=$(gh api repositories/1436057056 | jq -ers '
+            select(length == 1) | .[0]
+            | select(.id == 1436057056 and .private == false and .owner.id == 366256653 and .owner.login == "opencdr-io")
+            | .full_name
+            | select(. == "opencdr-io/opencdr-deploy" or . == "opencdr-io/ocdr")
+          ') || { echo "::error::Cannot verify the public ocdr repository."; exit 1; }
+          echo "repository=$repository" >> "$GITHUB_OUTPUT"
+
+      - name: Check out pinned ocdr integration sources
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: dbnz-io/opencdr-deploy
+          repository: ${{ steps.ocdr_source.outputs.repository }}
           ref: 2e0b9c3f039d9034494d2c9d9189b2a4af4d7e69
           path: opencdr-deploy
           persist-credentials: false

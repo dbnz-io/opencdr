@@ -1,7 +1,7 @@
 # Customer-owned content library: deployment and assessment guide
 
 P3 engine authoring/evaluation/import/compilation and P7 native recovery passed
-isolated acceptance. Use the [dated engine handoff](https://github.com/dbnz-io/opencdr-deploy/blob/main/docs/operator-walkthrough.md)
+isolated acceptance. Use the [dated engine handoff](https://github.com/opencdr-io/ocdr/blob/main/docs/operator-walkthrough.md)
 for pinned candidate artifacts and independent testing. Public promotion and
 installed published-version acceptance remain open; web/mobile workflows are P10.
 
